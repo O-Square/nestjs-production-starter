@@ -19,7 +19,9 @@ TypeScript 6 (ESM), Node 26 LTS, NestJS 12, Postgres 18, Drizzle, Keycloak, Dock
 ## Conventions
 - ESM: relative imports end in `.js`.
 - Every route needs a token unless marked `@Public()`. Controllers get the tenant with `@CurrentTenant()`; request schemas are `z.strictObject`.
-- Repositories take a `TenantId` as their first argument; services throw domain errors from `src/common/errors.ts`, not HTTP exceptions.
+- Repositories take a `TenantId` as their first argument and run every query inside `TenantDatabase.run(tenantId, tx => ...)`, keeping the explicit `tenant_id` filter too. Services throw domain errors from `src/common/errors.ts`, not HTTP exceptions.
+- Every new tenant table needs RLS enabled and forced, a `tenant_isolation` policy and grants to `app_rw`, in a custom migration (`pnpm drizzle-kit generate --custom --name <what>`). Copy `drizzle/0001_row-level-security.sql`.
+- The API connects as `app_api` (`DATABASE_URL`); migrations as the owner (`DATABASE_MIGRATION_URL`). Tests use `db.appUrl` for the app and `db.ownerUrl` only for setup.
 - Config: add every new variable to `src/config/env.ts` and `.env.example`; inject with `@InjectEnv()`.
 
 ## Rules

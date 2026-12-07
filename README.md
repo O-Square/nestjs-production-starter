@@ -42,6 +42,12 @@ Demo users (password = username): `alice` and `bob` belong to two different tena
 
 The tenant always comes from the access token. There is no tenant id in any URL or body; a body that tries to send one is rejected.
 
+### Tenant isolation, twice
+
+Every query filters on the caller's tenant. Under that, Postgres row-level security enforces the same rule: the API connects as a role the policies apply to, and each query runs in a transaction that tells Postgres which tenant it serves. A query that forgets its filter still sees only one tenant's rows. Details in [ADR 0006](docs/adr/0006-row-level-security-as-the-safety-net.md) and [the migration](drizzle/0001_row-level-security.sql).
+
+> Upgrading an existing local setup? The API's database role is created when the Postgres volume is first initialised, so run `docker compose down -v` once.
+
 ### Development with hot reload
 
 Needs Node 26 and pnpm 12:
