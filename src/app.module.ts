@@ -3,6 +3,8 @@ import { ConfigModule } from './config/config.module.js';
 import type { Env } from './config/env.js';
 import { DatabaseModule } from './db/database.module.js';
 import { HealthModule } from './health/health.module.js';
+import { ProjectsModule } from './projects/projects.module.js';
+import { TasksModule } from './tasks/tasks.module.js';
 
 @Module({})
 export class AppModule {
@@ -13,6 +15,8 @@ export class AppModule {
         ConfigModule.forRoot(env),
         DatabaseModule,
         HealthModule,
+        ProjectsModule,
+        TasksModule,
       ],
     };
   }
