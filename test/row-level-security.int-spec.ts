@@ -148,4 +148,16 @@ describe('row-level security', () => {
 
     expect(pgErrorCode(error)).toBe(PG_INSUFFICIENT_PRIVILEGE);
   });
+
+  it('refuses to start when the API connects as a role that bypasses RLS', async () => {
+    const unsafe = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot(testEnv({ DATABASE_URL: db.ownerUrl })),
+        DatabaseModule,
+      ],
+    }).compile();
+
+    await expect(unsafe.init()).rejects.toThrow(/bypass row-level security/);
+    await unsafe.close();
+  });
 });
