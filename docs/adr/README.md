@@ -26,3 +26,4 @@ What gets easier, what gets harder, what to watch.
 - [0002. Dependabot for dependency updates](0002-dependabot-for-dependency-updates.md)
 - [0003. A typed config object instead of @nestjs/config](0003-typed-config-without-nestjs-config.md)
 - [0004. Drizzle over Prisma](0004-drizzle-over-prisma.md)
+- [0005. Validate access tokens locally as a resource server](0005-validate-tokens-locally-as-a-resource-server.md)

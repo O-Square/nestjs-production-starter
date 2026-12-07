@@ -28,6 +28,16 @@ A few lines per step: what you expected, what actually happened, what you would 
 
 ## Step 3: Keycloak and the token guard
 
+- A valid signature only proves *some* key from that identity provider signed the token. The tests that matter have valid signatures: a token for another API (wrong `aud`), from another realm (wrong `iss`), expired, without `sub`. jose checks all of it, but only if you pass `issuer`, `audience` and `algorithms`. Forgetting `audience` is the classic hole: any token from your Keycloak works on every API.
+- Algorithms are an allowlist we choose, never what the token header says. The config schema doesn't even accept `none` or `HS256`. The HS256 test signs with the *public* key as the HMAC secret; that's the key-confusion attack.
+- Key rotation has a trap: jose refetches the JWKS at most every 30 s (so made-up `kid`s can't flood Keycloak). A brand-new key used within 30 s of the last fetch is rejected. The fix is operational: publish keys before signing with them (Keycloak's passive keys).
+- Three failure kinds, three status codes: bad token 401, no tenant 403, identity provider down or misconfigured 503. Answering 401 when Keycloak is down makes every client throw away good tokens.
+- The guard is global and `@Public()` is the only exception. Forgetting a decorator fails closed.
+- Keycloak in Docker: the browser sees `localhost:8080`, the API container sees `keycloak:8080`, and the token's `iss` can only be one of them. `KC_HOSTNAME` pins the issuer; `KC_HOSTNAME_BACKCHANNEL_DYNAMIC` lets the API fetch keys at the internal address; the API gets `OIDC_DISCOVERY_URL` for that and keeps the strict issuer check.
+- Realm import traps: defining `clientScopes` in the import replaces Keycloak's defaults, including `basic`, which carries `sub` since KC 25. Put mappers on the client instead. And since KC 24 the user profile is declarative: a custom attribute like `tenant_id` must be declared, and it must be admin-only, or users can edit their own tenant in the account console.
+- No Docker on my machine: I verified the Keycloak realm with a throwaway GitHub Actions run on a scratch branch. It worked first time. CI as a remote Docker host is a fine trick when you're stuck.
+- `z.strictObject` for request bodies: a client sending `tenantId` gets a 400 instead of having it silently dropped. Loud beats silent when the field is security-relevant.
+
 ## Step 4: Tenant isolation with row-level security
 
 ## Step 5: Integration tests
