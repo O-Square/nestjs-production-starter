@@ -20,8 +20,20 @@ services:
       timeout: 3s
       retries: 30
 
+  # One-shot: applies migrations, then exits. The API waits for it.
+  migrate:
+    build: .
+    image: nestjs-production-starter:local
+    command: ['node', 'dist/migrate.js']
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   api:
     build: .
+    image: nestjs-production-starter:local
     environment:
       NODE_ENV: production
       PORT: 3000
@@ -30,8 +42,8 @@ services:
     ports:
       - '3000:3000'
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
 volumes:
   postgres-data:

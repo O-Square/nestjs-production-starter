@@ -11,7 +11,7 @@ WORKDIR /app
 
 # All dependencies, for building. The cache mount keeps the pnpm store between builds.
 FROM base AS deps
-COPY package.json pnpm-lock.yaml ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 
 FROM deps AS build
@@ -21,7 +21,7 @@ RUN pnpm build
 
 # Production dependencies only, for the final image.
 FROM base AS prod-deps
-COPY package.json pnpm-lock.yaml ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile --prod
 
 FROM node:${NODE_VERSION}-slim AS runtime
@@ -30,6 +30,7 @@ WORKDIR /app
 COPY --chown=node:node package.json ./
 COPY --chown=node:node --from=prod-deps /app/node_modules ./node_modules
 COPY --chown=node:node --from=build /app/dist ./dist
+COPY --chown=node:node drizzle ./drizzle
 USER node
 EXPOSE 3000
 # The slim image has no curl; Node's built-in fetch does the job.

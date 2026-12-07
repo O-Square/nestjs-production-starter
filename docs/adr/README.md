@@ -25,7 +25,4 @@ What gets easier, what gets harder, what to watch.
 - [0001. Follow the Nest 12 defaults: ESM, Vitest, oxlint, TypeScript 6](0001-follow-the-nest-12-defaults.md)
 - [0002. Dependabot for dependency updates](0002-dependabot-for-dependency-updates.md)
 - [0003. A typed config object instead of @nestjs/config](0003-typed-config-without-nestjs-config.md)
-
-## Decisions waiting for an ADR
-
-- Drizzle or Prisma (step 2)
+- [0004. Drizzle over Prisma](0004-drizzle-over-prisma.md)
