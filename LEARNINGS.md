@@ -94,3 +94,9 @@ A few lines per step: what you expected, what actually happened, what you would 
 - `createMcpExpressApp()` in the SDK adds DNS-rebinding protection. Mounting the transport inside Nest drops it silently. The spec requires an Origin check, so it's back as an allowlist.
 - Discovery is the part that makes "point Claude at the URL" work: 401 with `resource_metadata`, an RFC 9728 document naming Keycloak. The last mile (client registration, RFC 8707 audience) is Keycloak configuration, written down in docs/mcp.md rather than pretended away.
 - Step 7's tracing fix was found while writing this step: CI's smoke job failed because the OpenTelemetry SDK exported metrics and logs to a traces-only Jaeger. A stub OTLP server printing request paths found it in one run.
+
+## Launch
+
+- The quick start should need nothing but Docker, curl and bash. The token script used Node to parse JSON; `sed` does it, because a JWT never contains a quote.
+- `X-Powered-By: Express` was in every response until the launch review. Moved the HTTP settings into one `configureApp()` that `main.ts` and the test harness both call, so a test now catches it coming back.
+- Stacked pull requests: each step's branch starts from the previous one, and each PR targets the previous branch. Fixing step 7 after step 8 existed meant rebasing step 8 and force-pushing it. Merge them in order, with merge commits.

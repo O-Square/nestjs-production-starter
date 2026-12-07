@@ -1,6 +1,6 @@
 # Plan: nestjs-production-starter
 
-**Current step:** 8. MCP module
+**Current step:** Launch. All eight steps are built; what's left is in the checklists below.
 
 Playbook repo 1 · Phase 0 · Main thing you learn: auth, multi-tenancy, testing, CI, the MCP basics
 
@@ -46,9 +46,9 @@ Note for step 6: on GitHub's free org plan, required checks only work on public 
 
 ## Done when
 
-- [ ] One command starts everything.
-- [ ] The README quick start takes three commands.
-- [ ] The tenant isolation test passes in CI.
+- [x] One command starts everything: `docker compose up --build -d`.
+- [x] The README quick start takes three commands: clone, `docker compose up`, `scripts/smoke.sh`.
+- [x] The tenant isolation test passes in CI (integration job, and the smoke test against the real stack).
 - [ ] A demo GIF is in the README.
 
 ## Content
@@ -88,12 +88,12 @@ Before each step, write two or three sentences on how you would do it, then comp
 **The repo**
 
 - [ ] README with a one-line promise, a 20-second GIF, a three-command quick start, and links to the blog post, video and newsletter
-- [ ] LICENSE (MIT), CONTRIBUTING.md, CODE_OF_CONDUCT.md, issue and pull request templates
+- [x] LICENSE (MIT), CONTRIBUTING.md, CODE_OF_CONDUCT.md, issue and pull request templates
 - [ ] Contact method filled in CODE_OF_CONDUCT.md
-- [ ] CI green, with the badge in the README
-- [ ] A tagged release with a short changelog
+- [x] CI green, with the badge in the README
+- [ ] A tagged release with a short changelog (CHANGELOG.md is ready; tag `v0.1.0` after merging)
 - [ ] No secrets anywhere in the history: run a secret scanner such as gitleaks before making it public
-- [ ] Credits for everything you built on
+- [x] Credits for everything you built on
 - [ ] Repo made public: `gh repo edit O-Square/nestjs-production-starter --visibility public --accept-visibility-change-consequences`
 
 **Content, on launch day**
