@@ -1,5 +1,7 @@
 # nestjs-production-starter
 
+[![CI](https://github.com/O-Square/nestjs-production-starter/actions/workflows/ci.yml/badge.svg)](https://github.com/O-Square/nestjs-production-starter/actions/workflows/ci.yml)
+
 A production-ready NestJS API you could hand to a client on day one: real auth, tenant isolation, tests, CI and an optional MCP module.
 
 > **Work in progress.** The skeleton runs; the features below land one step at a time. The build plan is in [docs/PLAN.md](docs/PLAN.md).
@@ -60,7 +62,7 @@ pnpm install && pnpm db:migrate && pnpm dev
 
 ## Tests
 
-`pnpm test` runs the unit tests; `pnpm test:int` runs the integration tests against a real Postgres with row-level security on (Docker, or set `TEST_DATABASE_URL`). How the layers fit together: [docs/testing.md](docs/testing.md).
+`pnpm test` runs the unit tests; `pnpm test:int` runs the integration tests against a real Postgres with row-level security on (Docker, or set `TEST_DATABASE_URL`). With the stack running, `scripts/smoke.sh` checks it end to end with real Keycloak tokens. CI runs all three on every pull request. How the layers fit together: [docs/testing.md](docs/testing.md).
 
 ## Decisions
 

@@ -28,3 +28,4 @@ What gets easier, what gets harder, what to watch.
 - [0004. Drizzle over Prisma](0004-drizzle-over-prisma.md)
 - [0005. Validate access tokens locally as a resource server](0005-validate-tokens-locally-as-a-resource-server.md)
 - [0006. Row-level security as the safety net under tenant filters](0006-row-level-security-as-the-safety-net.md)
+- [0007. CI in three jobs, ending with a real Keycloak smoke test](0007-ci-with-a-real-keycloak-smoke-test.md)

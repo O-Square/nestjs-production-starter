@@ -16,6 +16,8 @@ TypeScript 6 (ESM), Node 26 LTS, NestJS 12, Postgres 18, Drizzle, Keycloak, Dock
 - Lint and types: `pnpm lint && pnpm typecheck`
 - Format: `pnpm format` (CI runs `pnpm format:check`)
 - A token for a demo user: `scripts/get-token.sh alice` (or `bob`; `carol` has no tenant)
+- End-to-end against the running stack: `docker compose up -d --build && scripts/smoke.sh`
+- CI (`.github/workflows/ci.yml`) runs checks, integration and smoke on every pull request; actions are pinned to commit SHAs
 
 ## Conventions
 - ESM: relative imports end in `.js`.
