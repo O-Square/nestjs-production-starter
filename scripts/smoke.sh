@@ -56,4 +56,30 @@ expect 404 "bob cannot see alice's project" \
 expect 404 "bob cannot list alice's tasks" \
   -H "Authorization: Bearer $bob" "$api/projects/$project_id/tasks"
 
+# Tracing, when Jaeger runs next to the API: the API must show up as a
+# service, which happens once its first spans arrive. That proves the ESM
+# instrumentation hook and the OTLP export work in the image. (Jaeger v2's
+# query API is /api/v3; the old /api/services and /api/traces are gone.)
+# (The answer is captured before matching: with pipefail, `curl | grep -q`
+# can fail on a match, because grep exits early and curl gets SIGPIPE.)
+jaeger="${JAEGER_URL:-http://localhost:16686}"
+if curl --silent --fail --output /dev/null "$jaeger/"; then
+  found=""
+  for _ in $(seq 1 30); do
+    services="$(curl --silent "$jaeger/api/v3/services" || true)"
+    if [[ "$services" == *'"nestjs-production-starter"'* ]]; then
+      found=yes
+      break
+    fi
+    sleep 1
+  done
+  if [[ -z "$found" ]]; then
+    echo "Last answer from $jaeger/api/v3/services: ${services:0:400}" >&2
+    fail "no trace for nestjs-production-starter in Jaeger"
+  fi
+  echo "ok        traces reach Jaeger"
+else
+  echo "skip      Jaeger is not running, tracing not checked"
+fi
+
 echo "Smoke test passed."

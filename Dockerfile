@@ -36,4 +36,6 @@ EXPOSE 3000
 # The slim image has no curl; Node's built-in fetch does the job.
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=3 \
   CMD ["node", "-e", "fetch(`http://127.0.0.1:${process.env.PORT ?? 3000}/health`).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
-CMD ["node", "dist/main.js"]
+# --import loads tracing before the app, so http, express, pg and pino get
+# instrumented. It does nothing unless OTEL_EXPORTER_OTLP_ENDPOINT is set.
+CMD ["node", "--import", "./dist/telemetry.js", "dist/main.js"]

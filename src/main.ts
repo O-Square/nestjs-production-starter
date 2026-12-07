@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
+import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module.js';
 import { InvalidEnvError, parseEnv, type Env } from './config/env.js';
 
@@ -17,6 +18,11 @@ function loadEnvOrExit(): Env {
 }
 
 const env = loadEnvOrExit();
-const app = await NestFactory.create(AppModule.forRoot(env));
+// Buffer Nest's own startup messages until pino is ready, so every line,
+// including "Nest application successfully started", is structured JSON.
+const app = await NestFactory.create(AppModule.forRoot(env), {
+  bufferLogs: true,
+});
+app.useLogger(app.get(Logger));
 app.enableShutdownHooks();
 await app.listen(env.PORT);

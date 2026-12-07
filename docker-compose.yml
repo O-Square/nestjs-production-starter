@@ -52,6 +52,13 @@ services:
       retries: 40
       start_period: 20s
 
+  # Traces: open http://localhost:16686 and pick nestjs-production-starter.
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    ports:
+      - '16686:16686' # UI
+      - '4318:4318' # OTLP over HTTP
+
   # One-shot: applies migrations, then exits. The API waits for it.
   migrate:
     build: .
@@ -76,6 +83,8 @@ services:
       OIDC_ISSUER: http://localhost:8080/realms/osquare
       OIDC_AUDIENCE: projects-api
       OIDC_DISCOVERY_URL: http://keycloak:8080/realms/osquare/.well-known/openid-configuration
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      OTEL_SERVICE_NAME: nestjs-production-starter
     ports:
       - '3000:3000'
     depends_on:
