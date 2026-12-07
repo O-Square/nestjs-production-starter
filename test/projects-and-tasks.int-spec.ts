@@ -11,7 +11,11 @@ import { TasksModule } from '../src/tasks/tasks.module.js';
 import { TasksRepository } from '../src/tasks/tasks.repository.js';
 import { TasksService } from '../src/tasks/tasks.service.js';
 import { toTenantId } from '../src/tenancy/tenant-id.js';
-import { startTestDatabase, type TestDatabase } from './support/database.js';
+import {
+  startTestDatabase,
+  type TestDatabase,
+  withClient,
+} from './support/database.js';
 import { testEnv } from './support/env.js';
 
 const tenantA = toTenantId(randomUUID());
@@ -113,13 +117,19 @@ describe('projects and tasks against a real Postgres', () => {
         projectId: project.id,
         title: 'Watch the clock',
       });
+      // Backdate rather than sleep: JS dates have millisecond precision, so a
+      // create and an update in the same millisecond would compare equal.
+      await withClient(db.url, (c) =>
+        c.query(
+          `update tasks set updated_at = now() - interval '1 hour' where id = $1`,
+          [task.id],
+        ),
+      );
 
       const updated = await tasks.updateStatus(tenantA, task.id, 'in_progress');
 
       expect(updated.status).toBe('in_progress');
-      expect(updated.updatedAt.getTime()).toBeGreaterThan(
-        task.updatedAt.getTime(),
-      );
+      expect(Date.now() - updated.updatedAt.getTime()).toBeLessThan(60_000);
     });
 
     it('refuses to add a task to another tenant’s project', async () => {

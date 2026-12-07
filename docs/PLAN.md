@@ -1,6 +1,6 @@
 # Plan: nestjs-production-starter
 
-**Current step:** 2. Sample domain and migrations
+**Current step:** 3. Keycloak and the token guard
 
 Playbook repo 1 · Phase 0 · Main thing you learn: auth, multi-tenancy, testing, CI, the MCP basics
 

@@ -17,18 +17,38 @@ A production-ready NestJS API you could hand to a client on day one: real auth, 
 
 ## Quick start
 
-The three-command version arrives once auth is in. Today you can run the skeleton:
+The three-command version arrives at launch. Today you can run the whole stack (Postgres, Keycloak, migrations, the API):
 
 ```bash
-docker compose up --build          # Postgres, migrations, then the API
-curl localhost:3000/health/ready   # {"status":"ok","checks":{"database":"up"}}
+docker compose up --build
+TOKEN=$(scripts/get-token.sh alice)
+curl -H "Authorization: Bearer $TOKEN" localhost:3000/projects
 ```
 
-For development with hot reload (Node 26 and pnpm 12):
+Demo users (password = username): `alice` and `bob` belong to two different tenants; `carol` belongs to none and gets a 403. Keycloak's admin console is at http://localhost:8080 (admin / admin). Every credential in this setup is a local demo value.
+
+### The API
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| GET | `/health` | Liveness (public) |
+| GET | `/health/ready` | Readiness with a database check (public) |
+| GET | `/projects` | Your tenant's projects |
+| POST | `/projects` | Create a project: `{"name": "..."}` |
+| GET | `/projects/:id` | One project |
+| GET | `/projects/:id/tasks?status=todo` | A project's tasks, optionally by status |
+| POST | `/projects/:id/tasks` | Add a task: `{"title": "...", "dueDate": "2027-01-31"}` |
+| PATCH | `/tasks/:id` | Change status: `{"status": "todo" \| "in_progress" \| "done"}` |
+
+The tenant always comes from the access token. There is no tenant id in any URL or body; a body that tries to send one is rejected.
+
+### Development with hot reload
+
+Needs Node 26 and pnpm 12:
 
 ```bash
 cp .env.example .env
-docker compose up -d postgres
+docker compose up -d postgres keycloak
 pnpm install && pnpm db:migrate && pnpm dev
 ```
 

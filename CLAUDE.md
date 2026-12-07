@@ -14,9 +14,11 @@ TypeScript 6 (ESM), Node 26 LTS, NestJS 12, Postgres 18, Drizzle, Keycloak, Dock
 - Migrations: change `src/db/schema.ts`, then `pnpm db:generate --name <what>`; apply with `pnpm db:migrate`
 - Lint and types: `pnpm lint && pnpm typecheck`
 - Format: `pnpm format` (CI runs `pnpm format:check`)
+- A token for a demo user: `scripts/get-token.sh alice` (or `bob`; `carol` has no tenant)
 
 ## Conventions
 - ESM: relative imports end in `.js`.
+- Every route needs a token unless marked `@Public()`. Controllers get the tenant with `@CurrentTenant()`; request schemas are `z.strictObject`.
 - Repositories take a `TenantId` as their first argument; services throw domain errors from `src/common/errors.ts`, not HTTP exceptions.
 - Config: add every new variable to `src/config/env.ts` and `.env.example`; inject with `@InjectEnv()`.
 

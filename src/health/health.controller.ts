@@ -1,9 +1,11 @@
 import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
 import type pg from 'pg';
+import { Public } from '../auth/decorators.js';
 import { InjectPool } from '../db/database.module.js';
 
 const READINESS_TIMEOUT_MS = 2_000;
 
+@Public()
 @Controller('health')
 export class HealthController {
   constructor(@InjectPool() private readonly pool: pg.Pool) {}

@@ -10,6 +10,21 @@ function postgresUrl() {
   });
 }
 
+// Asymmetric algorithms only. 'none' and the HMAC family (HS256...) are not
+// even configurable: with HS256 the "secret" could be the IdP's public key.
+const ASYMMETRIC_ALGORITHMS = [
+  'RS256',
+  'RS384',
+  'RS512',
+  'PS256',
+  'PS384',
+  'PS512',
+  'ES256',
+  'ES384',
+  'ES512',
+  'EdDSA',
+] as const;
+
 /**
  * Every setting the app reads, in one place. The app validates this once at
  * boot and refuses to start when something is wrong: a missing variable should
@@ -25,6 +40,23 @@ export const envSchema = z.object({
     .default('info'),
   DATABASE_URL: postgresUrl(),
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+
+  // The `iss` claim tokens must carry, exactly: no trailing slash unless the
+  // identity provider puts one there.
+  OIDC_ISSUER: z.url({ protocol: /^https?$/ }),
+  // The `aud` claim tokens must carry: this API's name at the identity
+  // provider. A token minted for another API is rejected even though its
+  // signature is valid.
+  OIDC_AUDIENCE: z.string().min(1),
+  // Where to fetch the discovery document, when the API reaches the identity
+  // provider at a different address than the public issuer (inside Docker).
+  OIDC_DISCOVERY_URL: z.url({ protocol: /^https?$/ }).optional(),
+  OIDC_TENANT_CLAIM: z.string().min(1).default('tenant_id'),
+  OIDC_ALGORITHMS: z
+    .string()
+    .default('RS256')
+    .transform((value) => value.split(',').map((alg) => alg.trim()))
+    .pipe(z.array(z.enum(ASYMMETRIC_ALGORITHMS)).min(1)),
 });
 
 /** What `node dist/migrate.js` needs: a database, nothing else. */
