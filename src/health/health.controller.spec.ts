@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterEach, describe, it, vi } from 'vitest';
-import { PG_POOL } from '../db/database.module.js';
+import { PG_POOL } from '../db/db.tokens.js';
 import { HealthController } from './health.controller.js';
 
 describe('HealthController', () => {

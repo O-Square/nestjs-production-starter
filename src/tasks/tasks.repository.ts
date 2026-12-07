@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { and, asc, eq, sql, type SQL } from 'drizzle-orm';
-import { type Database, InjectDb } from '../db/database.module.js';
+import { type Database, InjectDb } from '../db/db.tokens.js';
 import { type Task, type TaskStatus, tasks } from '../db/schema.js';
 import type { TenantId } from '../tenancy/tenant-id.js';
 
