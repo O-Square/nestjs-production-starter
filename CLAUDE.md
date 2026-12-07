@@ -10,7 +10,8 @@ TypeScript 6 (ESM), Node 26 LTS, NestJS 12, Postgres 18, Drizzle, Keycloak, Dock
 - Install: `pnpm install`
 - Dev: `cp .env.example .env`, `docker compose up -d postgres`, then `pnpm dev`
 - Everything in containers: `docker compose up --build`
-- Test: `pnpm test` (unit, no Docker) and `pnpm test:int` (real Postgres via Testcontainers, or set `TEST_DATABASE_URL` to an admin URL of a Postgres 18 you run)
+- Test: `pnpm test` (unit, no Docker), `pnpm test:int` (real Postgres via Testcontainers, or set `TEST_DATABASE_URL` to an admin URL of a Postgres 18 you run), `pnpm test:cov` (both, with coverage). See docs/testing.md.
+- Integration tests: build the app with `startTestApp()` from `test/support/app.ts`; tokens come from `t.issuer.issue(tenantId)`.
 - Migrations: change `src/db/schema.ts`, then `pnpm db:generate --name <what>`; apply with `pnpm db:migrate`
 - Lint and types: `pnpm lint && pnpm typecheck`
 - Format: `pnpm format` (CI runs `pnpm format:check`)

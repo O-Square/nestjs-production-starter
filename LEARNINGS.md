@@ -52,6 +52,14 @@ A few lines per step: what you expected, what actually happened, what you would 
 
 ## Step 5: Integration tests
 
+- Starting Postgres is the slow part. One container per test file meant three containers, soon ten. A Vitest `globalSetup` starts one per run and passes its URL with `provide`/`inject`; each file still gets its own database and login role. Same isolation, one container.
+- Fake only the dependency you must. The integration tests replace Keycloak (with a tiny issuer that serves real discovery and JWKS over HTTP) and nothing else. Postgres, RLS, the role the API connects as, HTTP and validation are all real.
+- The journey test reads like a script: each step depends on the last. It's the one test to read first to see what the API does. Focused edge cases stay in their own files.
+- End a journey by checking the ground truth beneath the API: as the owner, every row belongs to the tenant that wrote it.
+- Without Docker, Testcontainers throws a long "no container runtime" error. Catching it and saying "start Docker or set TEST_DATABASE_URL" saves every new contributor ten minutes.
+- `TEST_DATABASE_URL` started as a workaround for my machine (no Docker) and turned into a feature: faster local runs against a Postgres you already have.
+- Coverage is about 94% of lines without chasing it. The uncovered parts are `main.ts` and `migrate.ts`, which only the Docker smoke test exercises.
+
 ## Step 6: CI pipeline
 
 ## Step 7: Logs and traces
