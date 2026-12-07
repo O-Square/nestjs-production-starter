@@ -10,6 +10,8 @@ export interface TestApp {
   app: INestApplication;
   db: TestDatabase;
   issuer: TestIssuer;
+  /** Where the app listens, for clients other than supertest (MCP). */
+  baseUrl: string;
   /** An HTTP client with no credentials. */
   anonymous: () => ReturnType<typeof request>;
   /** An HTTP client that sends `token` as a bearer token. */
@@ -46,13 +48,16 @@ export async function startTestApp(
       ),
     ],
   }).compile();
-  const app = await moduleRef.createNestApplication({ logger: false }).init();
+  const app = moduleRef.createNestApplication({ logger: false });
+  await app.listen(0, '127.0.0.1');
   const server = app.getHttpServer();
+  const { port } = server.address() as { port: number };
 
   return {
     app,
     db,
     issuer,
+    baseUrl: `http://127.0.0.1:${port}`,
     anonymous: () => request(server),
     as: (token) => ({
       get: (path) => request(server).get(path).auth(token, { type: 'bearer' }),
