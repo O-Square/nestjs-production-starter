@@ -83,6 +83,8 @@ services:
       OIDC_ISSUER: http://localhost:8080/realms/osquare
       OIDC_AUDIENCE: projects-api
       OIDC_DISCOVERY_URL: http://keycloak:8080/realms/osquare/.well-known/openid-configuration
+      PUBLIC_URL: http://localhost:3000
+      MCP_ENABLED: 'true'
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
       OTEL_SERVICE_NAME: nestjs-production-starter
     ports:

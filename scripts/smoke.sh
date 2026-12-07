@@ -56,6 +56,22 @@ expect 404 "bob cannot see alice's project" \
 expect 404 "bob cannot list alice's tasks" \
   -H "Authorization: Bearer $bob" "$api/projects/$project_id/tasks"
 
+# MCP, when it's switched on: an unauthenticated call is pointed at the
+# protected resource metadata, and an authenticated one lists the tools.
+if [[ "$(curl --silent --output /dev/null --write-out '%{http_code}' "$api/.well-known/oauth-protected-resource/mcp")" == "200" ]]; then
+  expect 401 "mcp without a token" -X POST "$api/mcp"
+  challenge="$(curl --silent --output /dev/null --dump-header - -X POST "$api/mcp" | tr -d '\r' | grep -i '^www-authenticate:' || true)"
+  [[ "$challenge" == *resource_metadata=* ]] || fail "mcp 401 has no resource_metadata: $challenge"
+  echo "ok        mcp 401 points to its resource metadata"
+  expect 200 "mcp lists its tools" -X POST "$api/mcp" \
+    -H "Authorization: Bearer $alice" -H 'Content-Type: application/json' \
+    -H 'Accept: application/json, text/event-stream' \
+    -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+  grep -q '"find_tasks"' "$body" || fail "tools/list has no find_tasks"
+else
+  echo "skip      MCP is switched off"
+fi
+
 # Tracing, when Jaeger runs next to the API: the API must show up as a
 # service, which happens once its first spans arrive. That proves the ESM
 # instrumentation hook and the OTLP export work in the image. (Jaeger v2's
