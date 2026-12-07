@@ -60,6 +60,10 @@ docker compose up -d postgres keycloak
 pnpm install && pnpm db:migrate && pnpm dev
 ```
 
+## Logs and traces
+
+Every request is one JSON log line with a request id, the tenant, the user and the trace id; tokens and secrets are redacted. With `docker compose up`, traces go to Jaeger at http://localhost:16686. Details: [docs/observability.md](docs/observability.md).
+
 ## Tests
 
 `pnpm test` runs the unit tests; `pnpm test:int` runs the integration tests against a real Postgres with row-level security on (Docker, or set `TEST_DATABASE_URL`). With the stack running, `scripts/smoke.sh` checks it end to end with real Keycloak tokens. CI runs all three on every pull request. How the layers fit together: [docs/testing.md](docs/testing.md).

@@ -73,4 +73,14 @@ A few lines per step: what you expected, what actually happened, what you would 
 
 ## Step 7: Logs and traces
 
+- OpenTelemetry + ESM is where the guides run out. Instrumentations patch `require()`; ESM imports bypass it, so you need a loader hook. The docs say `--experimental-loader` or `module.register()`, and Node 26 prints a deprecation for `module.register()` (DEP0205). `import-in-the-middle/register-hooks.mjs` uses `module.registerHooks()`, in-thread. Found it by reading the package's README in `node_modules`, not the OpenTelemetry docs.
+- Check the instrumentation's supported versions. `instrumentation-nestjs-core` says `@nestjs/core <12`: it would have loaded, patched nothing and said nothing. Dropped it; route-named Express spans do the job.
+- The leak I didn't expect: logs were clean, but the HTTP span's `url.query` attribute held `access_token=SECRET123`. Redaction has to cover every sink, not just the logger. Same `redactUrl()` now runs in a `requestHook`.
+- `PgInstrumentation` with `enhancedDatabaseReporting: false`: SQL text with `$1` placeholders, never the values. Otherwise every tenant id and every piece of user input lands in the tracing backend.
+- Correlation ids from callers are input. Reuse `X-Request-Id` only if it's short and plain; otherwise a client can put a newline and a fake JSON line into your logs.
+- `customProps` in pino-http runs when the response finishes, after the guard, so the request line can carry `tenant_id` and `user_id`. "Which tenant hit this 500?" is the first question in every incident.
+- `bufferLogs: true` + `app.useLogger(...)`: Nest's own startup lines are JSON too. One format means one parser.
+- Verified on the running app with `OTEL_TRACES_EXPORTER=console` before touching Compose: spans for the request, Express middleware and each SQL statement; flushed on SIGTERM.
+- Nest 12's template wires a hosted observability SaaS by default. For a client starter, open standards: any OTLP backend by changing one variable.
+
 ## Step 8: MCP module
