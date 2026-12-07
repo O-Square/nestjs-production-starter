@@ -20,6 +20,36 @@ services:
       timeout: 3s
       retries: 30
 
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ['start-dev', '--import-realm']
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HEALTH_ENABLED: 'true'
+      # Tokens always say iss=http://localhost:8080/realms/osquare, whichever
+      # address Keycloak was reached at, so tokens fetched from your machine
+      # are valid for the API container too. Backchannel endpoints (the JWKS)
+      # follow the request's host, so the API can fetch keys at keycloak:8080.
+      KC_HOSTNAME: http://localhost:8080
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: 'true'
+    ports:
+      - '8080:8080'
+    volumes:
+      - ./docker/keycloak/osquare-realm.json:/opt/keycloak/data/import/osquare-realm.json:ro
+    healthcheck:
+      # No curl in the image; ask the management port (9000) over bash's /dev/tcp.
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"UP"' <&3
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 20s
+
   # One-shot: applies migrations, then exits. The API waits for it.
   migrate:
     build: .
@@ -39,11 +69,16 @@ services:
       PORT: 3000
       LOG_LEVEL: info
       DATABASE_URL: postgres://postgres:postgres@postgres:5432/app
+      OIDC_ISSUER: http://localhost:8080/realms/osquare
+      OIDC_AUDIENCE: projects-api
+      OIDC_DISCOVERY_URL: http://keycloak:8080/realms/osquare/.well-known/openid-configuration
     ports:
       - '3000:3000'
     depends_on:
       migrate:
         condition: service_completed_successfully
+      keycloak:
+        condition: service_healthy
 
 volumes:
   postgres-data:
