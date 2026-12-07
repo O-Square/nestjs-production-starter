@@ -58,6 +58,10 @@ docker compose up -d postgres keycloak
 pnpm install && pnpm db:migrate && pnpm dev
 ```
 
+## Tests
+
+`pnpm test` runs the unit tests; `pnpm test:int` runs the integration tests against a real Postgres with row-level security on (Docker, or set `TEST_DATABASE_URL`). How the layers fit together: [docs/testing.md](docs/testing.md).
+
 ## Decisions
 
 Every real choice has a short record in [docs/adr/](docs/adr/).

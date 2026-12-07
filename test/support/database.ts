@@ -1,13 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import {
-  PostgreSqlContainer,
-  type StartedPostgreSqlContainer,
-} from '@testcontainers/postgresql';
 import pg from 'pg';
+import { inject } from 'vitest';
 import { runMigrations } from '../../src/db/migrations.js';
 
-export const POSTGRES_IMAGE = 'postgres:18-alpine';
 const MIGRATIONS = join(import.meta.dirname, '../../drizzle');
 
 export interface TestDatabase {
@@ -23,19 +19,12 @@ export interface TestDatabase {
 }
 
 /**
- * A real, migrated Postgres for one test file.
- *
- * By default it starts a throwaway container with Testcontainers. Set
- * TEST_DATABASE_URL to the admin URL of a Postgres 18 you already run and it
- * creates (then drops) a uniquely named database there instead.
+ * A fresh, migrated database for one test file, in the Postgres that
+ * global-setup.ts started (or the one in TEST_DATABASE_URL). Dropped again by
+ * `stop()`, together with its login role.
  */
 export async function startTestDatabase(): Promise<TestDatabase> {
-  let container: StartedPostgreSqlContainer | undefined;
-  let adminUrl = process.env.TEST_DATABASE_URL;
-  if (!adminUrl) {
-    container = await new PostgreSqlContainer(POSTGRES_IMAGE).start();
-    adminUrl = container.getConnectionUri();
-  }
+  const adminUrl = inject('adminDatabaseUrl');
 
   const suffix = randomUUID().replaceAll('-', '');
   const name = `test_${suffix}`;
@@ -59,10 +48,6 @@ export async function startTestDatabase(): Promise<TestDatabase> {
     appUrl,
     ownerUrl,
     async stop() {
-      if (container) {
-        await container.stop();
-        return;
-      }
       await withClient(adminUrl, async (c) => {
         await c.query(`drop database ${name} with (force)`);
         await c.query(`drop role ${appRole}`);

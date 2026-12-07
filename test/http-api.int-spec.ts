@@ -1,52 +1,36 @@
 import { randomUUID } from 'node:crypto';
-import type { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
-import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AppModule } from '../src/app.module.js';
-import { startTestDatabase, type TestDatabase } from './support/database.js';
-import { testEnv } from './support/env.js';
-import { TestIssuer } from './support/oidc-issuer.js';
+import { type ApiClient, startTestApp, type TestApp } from './support/app.js';
 
 const tenantA = randomUUID();
 const tenantB = randomUUID();
 
 describe('HTTP API with token auth', () => {
-  let db: TestDatabase;
-  let issuer: TestIssuer;
-  let app: INestApplication;
-  let alice: string;
-  let bob: string;
+  let t: TestApp;
+  let alice: ApiClient;
+  let bob: ApiClient;
 
   beforeAll(async () => {
-    [db, issuer] = await Promise.all([startTestDatabase(), TestIssuer.start()]);
-    const moduleRef = await Test.createTestingModule({
-      imports: [
-        AppModule.forRoot(
-          testEnv({ DATABASE_URL: db.appUrl, OIDC_ISSUER: issuer.issuer }),
-        ),
-      ],
-    }).compile();
-    app = await moduleRef.createNestApplication({ logger: false }).init();
-    alice = await issuer.issue(tenantA);
-    bob = await issuer.issue(tenantB);
+    t = await startTestApp();
+    alice = t.as(await t.issuer.issue(tenantA));
+    bob = t.as(await t.issuer.issue(tenantB));
   });
 
-  afterAll(async () => {
-    await app?.close();
-    await Promise.all([db?.stop(), issuer?.close()]);
-  });
+  afterAll(() => t?.close());
 
-  const api = () => request(app.getHttpServer());
+  async function createProject(client: ApiClient, name: string) {
+    const { body } = await client.post('/projects', { name }).expect(201);
+    return body as { id: string; name: string };
+  }
 
   describe('authentication', () => {
     it('keeps the health endpoints public', async () => {
-      await api().get('/health').expect(200);
-      await api().get('/health/ready').expect(200);
+      await t.anonymous().get('/health').expect(200);
+      await t.anonymous().get('/health/ready').expect(200);
     });
 
     it('answers 401 with a Bearer challenge when there is no token', async () => {
-      const response = await api().get('/projects').expect(401);
+      const response = await t.anonymous().get('/projects').expect(401);
 
       expect(response.headers['www-authenticate']).toBe(
         'Bearer realm="nestjs-production-starter"',
@@ -54,14 +38,11 @@ describe('HTTP API with token auth', () => {
     });
 
     it('answers 401 for a validly signed token minted for another API', async () => {
-      const token = await issuer.issue(tenantA, {
+      const token = await t.issuer.issue(tenantA, {
         claims: { aud: 'billing-api' },
       });
 
-      const response = await api()
-        .get('/projects')
-        .auth(token, { type: 'bearer' })
-        .expect(401);
+      const response = await t.as(token).get('/projects').expect(401);
 
       expect(response.headers['www-authenticate']).toContain(
         'error="invalid_token"',
@@ -71,114 +52,78 @@ describe('HTTP API with token auth', () => {
     });
 
     it('answers 403 for a valid token that carries no tenant', async () => {
-      const token = await issuer.issue(tenantA, {
+      const token = await t.issuer.issue(tenantA, {
         claims: { tenant_id: undefined },
       });
 
-      await api().get('/projects').auth(token, { type: 'bearer' }).expect(403);
+      await t.as(token).get('/projects').expect(403);
     });
 
     it('ignores a token passed in the query string', async () => {
-      await api().get(`/projects?access_token=${alice}`).expect(401);
+      const token = await t.issuer.issue(tenantA);
+
+      await t.anonymous().get(`/projects?access_token=${token}`).expect(401);
     });
   });
 
   describe('projects', () => {
     it('creates and lists projects within the caller’s tenant only', async () => {
-      const created = await api()
-        .post('/projects')
-        .auth(alice, { type: 'bearer' })
-        .send({ name: 'Website relaunch' })
-        .expect(201);
+      const created = await createProject(alice, 'Website relaunch');
 
-      expect(created.body).toEqual({
+      expect(created).toEqual({
         id: expect.any(String),
         name: 'Website relaunch',
         createdAt: expect.any(String),
       });
-
-      const aliceList = await api()
-        .get('/projects')
-        .auth(alice, { type: 'bearer' })
-        .expect(200);
-      const bobList = await api()
-        .get('/projects')
-        .auth(bob, { type: 'bearer' })
-        .expect(200);
-
-      expect(aliceList.body).toContainEqual(created.body);
-      expect(bobList.body).not.toContainEqual(created.body);
+      expect((await alice.get('/projects').expect(200)).body).toContainEqual(
+        created,
+      );
+      expect((await bob.get('/projects').expect(200)).body).not.toContainEqual(
+        created,
+      );
     });
 
     it('answers 404, not 403, for another tenant’s project', async () => {
-      const { body: project } = await api()
-        .post('/projects')
-        .auth(alice, { type: 'bearer' })
-        .send({ name: 'Private to A' })
-        .expect(201);
+      const project = await createProject(alice, 'Private to A');
 
-      await api()
-        .get(`/projects/${project.id}`)
-        .auth(bob, { type: 'bearer' })
-        .expect(404);
+      await bob.get(`/projects/${project.id}`).expect(404);
     });
 
     it('refuses a tenantId in the body instead of ignoring it', async () => {
-      const response = await api()
-        .post('/projects')
-        .auth(alice, { type: 'bearer' })
-        .send({ name: 'Smuggled', tenantId: tenantB })
+      const response = await alice
+        .post('/projects', { name: 'Smuggled', tenantId: tenantB })
         .expect(400);
 
       expect(JSON.stringify(response.body.issues)).toContain('tenantId');
     });
 
     it('answers 409 for a duplicate name in the same tenant', async () => {
-      const body = { name: 'Twice' };
-      await api()
-        .post('/projects')
-        .auth(alice, { type: 'bearer' })
-        .send(body)
-        .expect(201);
-      await api()
-        .post('/projects')
-        .auth(alice, { type: 'bearer' })
-        .send(body)
-        .expect(409);
+      await createProject(alice, 'Twice');
+
+      await alice.post('/projects', { name: 'Twice' }).expect(409);
     });
 
     it('answers 400 for an id that is not a UUID', async () => {
-      await api()
-        .get('/projects/not-a-uuid')
-        .auth(alice, { type: 'bearer' })
-        .expect(400);
+      await alice.get('/projects/not-a-uuid').expect(400);
     });
   });
 
   describe('tasks', () => {
     it('adds, filters and updates tasks', async () => {
-      const { body: project } = await api()
-        .post('/projects')
-        .auth(alice, { type: 'bearer' })
-        .send({ name: 'Task flow' })
-        .expect(201);
+      const project = await createProject(alice, 'Task flow');
 
-      const { body: task } = await api()
-        .post(`/projects/${project.id}/tasks`)
-        .auth(alice, { type: 'bearer' })
-        .send({ title: 'Write the README', dueDate: '2027-01-15' })
+      const { body: task } = await alice
+        .post(`/projects/${project.id}/tasks`, {
+          title: 'Write the README',
+          dueDate: '2027-01-15',
+        })
         .expect(201);
       expect(task).toMatchObject({ status: 'todo', dueDate: '2027-01-15' });
 
-      await api()
-        .patch(`/tasks/${task.id}`)
-        .auth(alice, { type: 'bearer' })
-        .send({ status: 'done' })
-        .expect(200);
+      await alice.patch(`/tasks/${task.id}`, { status: 'done' }).expect(200);
 
-      const { body: done } = await api()
+      const { body: done } = await alice
         .get(`/projects/${project.id}/tasks?status=done`)
-        .auth(alice, { type: 'bearer' })
         .expect(200);
       expect(done).toEqual([
         expect.objectContaining({ id: task.id, status: 'done' }),
@@ -186,38 +131,20 @@ describe('HTTP API with token auth', () => {
     });
 
     it('does not let another tenant read or change a task', async () => {
-      const { body: project } = await api()
-        .post('/projects')
-        .auth(alice, { type: 'bearer' })
-        .send({ name: 'Hands off' })
-        .expect(201);
-      const { body: task } = await api()
-        .post(`/projects/${project.id}/tasks`)
-        .auth(alice, { type: 'bearer' })
-        .send({ title: 'Alice only' })
+      const project = await createProject(alice, 'Hands off');
+      const { body: task } = await alice
+        .post(`/projects/${project.id}/tasks`, { title: 'Alice only' })
         .expect(201);
 
-      await api()
-        .get(`/projects/${project.id}/tasks`)
-        .auth(bob, { type: 'bearer' })
-        .expect(404);
-      await api()
-        .patch(`/tasks/${task.id}`)
-        .auth(bob, { type: 'bearer' })
-        .send({ status: 'done' })
-        .expect(404);
+      await bob.get(`/projects/${project.id}/tasks`).expect(404);
+      await bob.patch(`/tasks/${task.id}`, { status: 'done' }).expect(404);
     });
 
     it('rejects an unknown status', async () => {
-      const { body: project } = await api()
-        .post('/projects')
-        .auth(alice, { type: 'bearer' })
-        .send({ name: 'Statuses' })
-        .expect(201);
+      const project = await createProject(alice, 'Statuses');
 
-      await api()
+      await alice
         .get(`/projects/${project.id}/tasks?status=archived`)
-        .auth(alice, { type: 'bearer' })
         .expect(400);
     });
   });
