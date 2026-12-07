@@ -38,4 +38,4 @@ It must be Postgres 18 (for `uuidv7()`), and the URL must belong to a role that 
 
 ## Smoke test (CI)
 
-Builds the Docker image, starts the whole Compose stack with the real Keycloak, fetches tokens for the demo users and calls the API. It's the only test that covers `main.ts`, `migrate.ts`, the Keycloak realm and the Dockerfile. Added in step 6.
+`scripts/smoke.sh`, run by the **smoke** job in `.github/workflows/ci.yml` against `docker compose up`. It fetches real Keycloak tokens for the demo users and calls the API from outside. It's the only test that covers `main.ts`, `migrate.ts`, the Keycloak realm, the Postgres init script and the Dockerfile. Run it locally with `docker compose up -d --build && scripts/smoke.sh`.

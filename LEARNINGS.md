@@ -62,6 +62,15 @@ A few lines per step: what you expected, what actually happened, what you would 
 
 ## Step 6: CI pipeline
 
+- Three parallel jobs instead of one long one: checks (30 s) fail fast, integration (45 s) runs Testcontainers, smoke (about 2 min, mostly Keycloak booting) runs the real stack. Wall time is the slowest job, not the sum.
+- The smoke test is the only thing that exercises the Dockerfile, `main.ts`, `migrate.ts`, the init script and the Keycloak realm together. It's the test that protects the README's quick start.
+- Build the image once with `docker/build-push-action` (`load: true`, GHA cache) and start Compose with `--no-build`. Otherwise Compose builds again, without the cache.
+- `on: pull_request` without a branch filter: stacked pull requests (base = the previous step) get CI too. A `branches: [main]` filter would have silently skipped them.
+- Pin actions to commit SHAs. Tags can be moved; the March 2025 tj-actions incident did exactly that to thousands of repos. Dependabot's `github-actions` ecosystem keeps the pins fresh.
+- `permissions: contents: read` at the top. A workflow that runs PR code shouldn't hold a write token.
+- Required checks need branch protection, which GitHub's free plan only offers on public repos. Noted in the PR with the exact `gh api` call for later.
+- It went green on the first run. That's mostly because the Keycloak realm had already been tried on a scratch branch in step 3; CI was confirming, not discovering.
+
 ## Step 7: Logs and traces
 
 ## Step 8: MCP module
