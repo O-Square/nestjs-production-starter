@@ -55,6 +55,11 @@ if (configured && !disabled) {
         process.env.OTEL_SERVICE_NAME ?? 'nestjs-production-starter',
       'service.version': process.env.npm_package_version ?? 'unknown',
     },
+    // Traces only. Left to its defaults the SDK also exports metrics and
+    // logs over OTLP, which a traces-only backend such as Jaeger answers with
+    // 404, and logs already go to stdout as JSON.
+    metricReaders: [],
+    logRecordProcessors: [],
     instrumentations: [
       new HttpInstrumentation({
         // Probes would be most of the traces and tell us nothing.
@@ -74,8 +79,8 @@ if (configured && !disabled) {
       // values: tenant ids and user input stay out of the tracing backend.
       new PgInstrumentation({ enhancedDatabaseReporting: false }),
       // Adds trace_id and span_id to every log line, so a log line leads to
-      // its trace and back.
-      new PinoInstrumentation(),
+      // its trace and back. Log lines stay on stdout: not copied into OTLP.
+      new PinoInstrumentation({ disableLogSending: true }),
     ],
   });
 

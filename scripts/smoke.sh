@@ -58,18 +58,25 @@ expect 404 "bob cannot list alice's tasks" \
 
 # Tracing, when Jaeger runs next to the API: the requests above must show up
 # as a trace. That proves the ESM instrumentation hook works in the image.
+# (The answer is captured before matching: with pipefail, `curl | grep -q`
+# can fail on a match, because grep exits early and curl gets SIGPIPE.)
 jaeger="${JAEGER_URL:-http://localhost:16686}"
-if curl --silent --fail "$jaeger/" >/dev/null 2>&1; then
-  for _ in $(seq 1 20); do
-    if curl --silent "$jaeger/api/traces?service=nestjs-production-starter&limit=1" |
-      grep -q '"traceID"'; then
-      echo "ok        traces reach Jaeger"
+if curl --silent --fail --output /dev/null "$jaeger/"; then
+  found=""
+  for _ in $(seq 1 30); do
+    traces="$(curl --silent "$jaeger/api/traces?service=nestjs-production-starter&limit=1" || true)"
+    if [[ "$traces" == *'"traceID"'* ]]; then
+      found=yes
       break
     fi
     sleep 1
-  done || true
-  curl --silent "$jaeger/api/traces?service=nestjs-production-starter&limit=1" |
-    grep -q '"traceID"' || fail "no trace for nestjs-production-starter in Jaeger"
+  done
+  if [[ -z "$found" ]]; then
+    echo "Services known to Jaeger: $(curl --silent "$jaeger/api/services")" >&2
+    echo "Last answer: ${traces:0:400}" >&2
+    fail "no trace for nestjs-production-starter in Jaeger"
+  fi
+  echo "ok        traces reach Jaeger"
 else
   echo "skip      Jaeger is not running, tracing not checked"
 fi
