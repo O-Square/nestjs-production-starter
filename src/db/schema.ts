@@ -82,3 +82,8 @@ export type Project = typeof projects.$inferSelect;
 export type Task = typeof tasks.$inferSelect;
 export type TaskStatus = (typeof taskStatus.enumValues)[number];
 export const TASK_STATUSES = taskStatus.enumValues;
+/** Work that isn't finished yet. */
+export const OPEN_TASK_STATUSES: readonly TaskStatus[] = [
+  'todo',
+  'in_progress',
+];

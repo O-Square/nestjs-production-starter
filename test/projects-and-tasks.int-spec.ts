@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ConflictError, NotFoundError } from '../src/common/errors.js';
+import { OPEN_TASK_STATUSES } from '../src/db/schema.js';
 import { ConfigModule } from '../src/config/config.module.js';
 import { DatabaseModule } from '../src/db/database.module.js';
 import { PG_FOREIGN_KEY_VIOLATION, pgErrorCode } from '../src/db/pg-errors.js';
@@ -109,6 +110,27 @@ describe('projects and tasks against a real Postgres', () => {
       });
 
       expect(done.map((t) => t.title)).toEqual(['First']);
+    });
+
+    it('lists open tasks across all of a tenant’s projects', async () => {
+      const tenant = toTenantId(randomUUID());
+      const one = await projects.create(tenant, { name: 'One' });
+      const two = await projects.create(tenant, { name: 'Two' });
+      const started = await tasks.create(tenant, {
+        projectId: one.id,
+        title: 'Started',
+      });
+      const finished = await tasks.create(tenant, {
+        projectId: two.id,
+        title: 'Finished',
+      });
+      await tasks.create(tenant, { projectId: two.id, title: 'Not started' });
+      await tasks.updateStatus(tenant, started.id, 'in_progress');
+      await tasks.updateStatus(tenant, finished.id, 'done');
+
+      const open = await tasks.list(tenant, { status: OPEN_TASK_STATUSES });
+
+      expect(open.map((t) => t.title)).toEqual(['Started', 'Not started']);
     });
 
     it('bumps updatedAt when the status changes', async () => {

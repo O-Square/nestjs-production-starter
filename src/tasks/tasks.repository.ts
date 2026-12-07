@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { and, asc, eq, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { type Task, type TaskStatus, tasks } from '../db/schema.js';
 import { TenantDatabase } from '../db/tenant-database.js';
 import type { TenantId } from '../tenancy/tenant-id.js';
 
 export interface TaskFilter {
   projectId?: string;
-  status?: TaskStatus;
+  /** One status, or any of several. */
+  status?: TaskStatus | readonly TaskStatus[];
 }
 
 export interface NewTask {
@@ -24,7 +25,11 @@ export class TasksRepository {
     const conditions: SQL[] = [eq(tasks.tenantId, tenantId)];
     if (filter.projectId)
       conditions.push(eq(tasks.projectId, filter.projectId));
-    if (filter.status) conditions.push(eq(tasks.status, filter.status));
+    if (typeof filter.status === 'string') {
+      conditions.push(eq(tasks.status, filter.status));
+    } else if (filter.status) {
+      conditions.push(inArray(tasks.status, [...filter.status]));
+    }
 
     return this.db.run(tenantId, (tx) =>
       tx
