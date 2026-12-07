@@ -1,0 +1,25 @@
+import { Test } from '@nestjs/testing';
+import type { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, it } from 'vitest';
+import { HealthModule } from './health.module.js';
+
+describe('GET /health', () => {
+  let app: INestApplication;
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [HealthModule],
+    }).compile();
+    app = await moduleRef.createNestApplication().init();
+  });
+
+  afterAll(() => app.close());
+
+  it('answers 200 while the process is alive', async () => {
+    await request(app.getHttpServer())
+      .get('/health')
+      .expect(200)
+      .expect({ status: 'ok' });
+  });
+});
