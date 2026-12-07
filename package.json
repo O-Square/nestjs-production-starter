@@ -21,6 +21,8 @@
     "format:check": "prettier --check .",
     "test": "vitest run --project unit",
     "test:int": "vitest run --project integration",
+    "test:all": "vitest run",
+    "test:cov": "vitest run --coverage",
     "test:watch": "vitest --project unit"
   },
   "dependencies": {
