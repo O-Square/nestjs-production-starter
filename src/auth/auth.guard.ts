@@ -9,8 +9,14 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { Response } from 'express';
+import { InjectEnv } from '../config/config.module.js';
+import type { Env } from '../config/env.js';
 import { bearerChallenge, bearerToken } from './bearer.js';
-import { type AuthenticatedRequest, IS_PUBLIC } from './decorators.js';
+import {
+  type AuthenticatedRequest,
+  IS_PUBLIC,
+  PROTECTED_RESOURCE,
+} from './decorators.js';
 import {
   AuthUnavailableError,
   InvalidTokenError,
@@ -29,6 +35,7 @@ export class AuthGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly verifier: TokenVerifier,
+    @InjectEnv() private readonly env: Env,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -38,13 +45,25 @@ export class AuthGuard implements CanActivate {
     ]);
     if (isPublic) return true;
 
+    const resource = this.reflector.getAllAndOverride<string | undefined>(
+      PROTECTED_RESOURCE,
+      [context.getHandler(), context.getClass()],
+    );
+    const challenge = (params: Record<string, string> = {}) =>
+      bearerChallenge({
+        ...params,
+        ...(resource && {
+          resource_metadata: `${this.env.PUBLIC_URL}/.well-known/oauth-protected-resource/${resource}`,
+        }),
+      });
+
     const http = context.switchToHttp();
     const request = http.getRequest<AuthenticatedRequest>();
     const response = http.getResponse<Response>();
 
     const token = bearerToken(request.headers.authorization);
     if (!token) {
-      response.setHeader('WWW-Authenticate', bearerChallenge());
+      response.setHeader('WWW-Authenticate', challenge());
       throw new UnauthorizedException('A bearer token is required');
     }
 
@@ -58,7 +77,7 @@ export class AuthGuard implements CanActivate {
         this.logger.debug(`Rejected token: ${error.message}`);
         response.setHeader(
           'WWW-Authenticate',
-          bearerChallenge({ error: 'invalid_token' }),
+          challenge({ error: 'invalid_token' }),
         );
         throw new UnauthorizedException('The access token is invalid');
       }

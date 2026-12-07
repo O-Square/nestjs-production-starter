@@ -56,6 +56,28 @@ describe('parseEnv', () => {
     },
   );
 
+  it('keeps MCP off unless switched on, and parses "false" as false', () => {
+    expect(parseEnv(valid).MCP_ENABLED).toBe(false);
+    expect(parseEnv({ ...valid, MCP_ENABLED: 'true' }).MCP_ENABLED).toBe(true);
+    expect(parseEnv({ ...valid, MCP_ENABLED: 'false' }).MCP_ENABLED).toBe(
+      false,
+    );
+  });
+
+  it('normalises PUBLIC_URL and splits MCP_ALLOWED_ORIGINS', () => {
+    const env = parseEnv({
+      ...valid,
+      PUBLIC_URL: 'https://api.example.com/',
+      MCP_ALLOWED_ORIGINS: 'http://localhost:6274, https://app.example.com',
+    });
+
+    expect(env.PUBLIC_URL).toBe('https://api.example.com');
+    expect(env.MCP_ALLOWED_ORIGINS).toEqual([
+      'http://localhost:6274',
+      'https://app.example.com',
+    ]);
+  });
+
   it('lists every problem at once, so you fix them in one go', () => {
     const run = () => parseEnv({ PORT: 'abc', LOG_LEVEL: 'loud' });
 

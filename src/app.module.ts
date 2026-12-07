@@ -8,6 +8,7 @@ import type { Env } from './config/env.js';
 import { DatabaseModule } from './db/database.module.js';
 import { HealthModule } from './health/health.module.js';
 import { loggerParams } from './logging/logging.js';
+import { McpModule } from './mcp/mcp.module.js';
 import { ProjectsModule } from './projects/projects.module.js';
 import { TasksModule } from './tasks/tasks.module.js';
 
@@ -24,6 +25,7 @@ export class AppModule {
         HealthModule,
         ProjectsModule,
         TasksModule,
+        ...(env.MCP_ENABLED ? [McpModule] : []),
       ],
       providers: [{ provide: APP_FILTER, useClass: DomainErrorFilter }],
     };
