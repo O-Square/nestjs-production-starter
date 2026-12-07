@@ -23,7 +23,7 @@ describe('HTTP API with token auth', () => {
     const moduleRef = await Test.createTestingModule({
       imports: [
         AppModule.forRoot(
-          testEnv({ DATABASE_URL: db.url, OIDC_ISSUER: issuer.issuer }),
+          testEnv({ DATABASE_URL: db.appUrl, OIDC_ISSUER: issuer.issuer }),
         ),
       ],
     }).compile();

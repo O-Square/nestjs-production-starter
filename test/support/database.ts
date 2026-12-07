@@ -11,8 +11,14 @@ export const POSTGRES_IMAGE = 'postgres:18-alpine';
 const MIGRATIONS = join(import.meta.dirname, '../../drizzle');
 
 export interface TestDatabase {
-  /** URL of a fresh, fully migrated database. */
-  url: string;
+  /**
+   * The API's connection: a login role that is a member of app_rw, owns
+   * nothing and can't bypass row-level security. Use this one for the app,
+   * so RLS stays on in tests exactly as in production.
+   */
+  appUrl: string;
+  /** The owner's connection, for migrations and test setup only. */
+  ownerUrl: string;
   stop(): Promise<void>;
 }
 
@@ -31,21 +37,36 @@ export async function startTestDatabase(): Promise<TestDatabase> {
     adminUrl = container.getConnectionUri();
   }
 
-  const name = `test_${randomUUID().replaceAll('-', '')}`;
+  const suffix = randomUUID().replaceAll('-', '');
+  const name = `test_${suffix}`;
   await withClient(adminUrl, (c) => c.query(`create database ${name}`));
-  const url = withDatabaseName(adminUrl, name);
-  await runMigrations(url, MIGRATIONS);
+  const ownerUrl = withDatabaseName(adminUrl, name);
+  await runMigrations(ownerUrl, MIGRATIONS);
+
+  // Roles are cluster-wide, so each test database gets its own login role.
+  // In production, whoever provisions the database creates this role (see
+  // docker/postgres/init/); migrations only grant privileges to app_rw.
+  const appRole = `app_api_${suffix}`;
+  const appPassword = randomUUID();
+  await withClient(ownerUrl, (c) =>
+    c.query(
+      `create role ${appRole} login password '${appPassword}' in role app_rw`,
+    ),
+  );
+  const appUrl = withCredentials(ownerUrl, appRole, appPassword);
 
   return {
-    url,
+    appUrl,
+    ownerUrl,
     async stop() {
       if (container) {
         await container.stop();
-      } else {
-        await withClient(adminUrl, (c) =>
-          c.query(`drop database ${name} with (force)`),
-        );
+        return;
       }
+      await withClient(adminUrl, async (c) => {
+        await c.query(`drop database ${name} with (force)`);
+        await c.query(`drop role ${appRole}`);
+      });
     },
   };
 }
@@ -66,5 +87,12 @@ export async function withClient<T>(
 function withDatabaseName(url: string, name: string): string {
   const parsed = new URL(url);
   parsed.pathname = `/${name}`;
+  return parsed.toString();
+}
+
+function withCredentials(url: string, user: string, password: string): string {
+  const parsed = new URL(url);
+  parsed.username = user;
+  parsed.password = password;
   return parsed.toString();
 }

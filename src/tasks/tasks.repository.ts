@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { and, asc, eq, sql, type SQL } from 'drizzle-orm';
-import { type Database, InjectDb } from '../db/database.module.js';
 import { type Task, type TaskStatus, tasks } from '../db/schema.js';
+import { TenantDatabase } from '../db/tenant-database.js';
 import type { TenantId } from '../tenancy/tenant-id.js';
 
 export interface TaskFilter {
@@ -15,9 +15,10 @@ export interface NewTask {
   dueDate?: string | null;
 }
 
+/** Same rules as ProjectsRepository: explicit tenant filter, inside run(). */
 @Injectable()
 export class TasksRepository {
-  constructor(@InjectDb() private readonly db: Database) {}
+  constructor(private readonly db: TenantDatabase) {}
 
   list(tenantId: TenantId, filter: TaskFilter = {}): Promise<Task[]> {
     const conditions: SQL[] = [eq(tasks.tenantId, tenantId)];
@@ -25,40 +26,48 @@ export class TasksRepository {
       conditions.push(eq(tasks.projectId, filter.projectId));
     if (filter.status) conditions.push(eq(tasks.status, filter.status));
 
-    return this.db
-      .select()
-      .from(tasks)
-      .where(and(...conditions))
-      .orderBy(asc(tasks.createdAt));
+    return this.db.run(tenantId, (tx) =>
+      tx
+        .select()
+        .from(tasks)
+        .where(and(...conditions))
+        .orderBy(asc(tasks.createdAt)),
+    );
   }
 
-  async findById(tenantId: TenantId, id: string): Promise<Task | undefined> {
-    const [task] = await this.db
-      .select()
-      .from(tasks)
-      .where(and(eq(tasks.tenantId, tenantId), eq(tasks.id, id)))
-      .limit(1);
-    return task;
+  findById(tenantId: TenantId, id: string): Promise<Task | undefined> {
+    return this.db.run(tenantId, async (tx) => {
+      const [task] = await tx
+        .select()
+        .from(tasks)
+        .where(and(eq(tasks.tenantId, tenantId), eq(tasks.id, id)))
+        .limit(1);
+      return task;
+    });
   }
 
-  async create(tenantId: TenantId, input: NewTask): Promise<Task> {
-    const [task] = await this.db
-      .insert(tasks)
-      .values({ tenantId, ...input })
-      .returning();
-    return task!;
+  create(tenantId: TenantId, input: NewTask): Promise<Task> {
+    return this.db.run(tenantId, async (tx) => {
+      const [task] = await tx
+        .insert(tasks)
+        .values({ tenantId, ...input })
+        .returning();
+      return task!;
+    });
   }
 
-  async updateStatus(
+  updateStatus(
     tenantId: TenantId,
     id: string,
     status: TaskStatus,
   ): Promise<Task | undefined> {
-    const [task] = await this.db
-      .update(tasks)
-      .set({ status, updatedAt: sql`now()` })
-      .where(and(eq(tasks.tenantId, tenantId), eq(tasks.id, id)))
-      .returning();
-    return task;
+    return this.db.run(tenantId, async (tx) => {
+      const [task] = await tx
+        .update(tasks)
+        .set({ status, updatedAt: sql`now()` })
+        .where(and(eq(tasks.tenantId, tenantId), eq(tasks.id, id)))
+        .returning();
+      return task;
+    });
   }
 }

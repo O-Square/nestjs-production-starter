@@ -40,6 +40,16 @@ A few lines per step: what you expected, what actually happened, what you would 
 
 ## Step 4: Tenant isolation with row-level security
 
+- RLS doesn't apply to the table owner, superusers or `BYPASSRLS` roles. Most "RLS doesn't work" stories are an app connecting as the owner. The API now has its own role, migrations keep the owner, and the API refuses to boot as a role that bypasses RLS. A test proves the refusal.
+- `set_config('app.tenant_id', id, true)`: the `true` (transaction-local) is the one argument that separates isolation from a leak. With `false` the setting stays on the pooled connection, and the next request on that connection, for any tenant, runs as the previous one. Verified both by hand before writing the policy.
+- After a transaction-local setting ends, `current_setting(..., true)` returns `''`, not `NULL`. `''::uuid` throws. `nullif(..., '')` turns "no tenant" into NULL, so a query outside a tenant transaction sees zero rows instead of erroring.
+- `FORCE ROW LEVEL SECURITY` makes policies apply to the owner too. Superusers still skip it, hence the boot check.
+- Mutation test: deleted the `WHERE tenant_id = ...` from `ProjectsRepository.list()` and the cross-tenant HTTP test still passed. That's the safety net doing its job, and the test to show in a talk.
+- Tests talk to the database like a buggy repository would: no WHERE clause, another tenant's id in an insert, an update by exact id, no tenant at all, a pooled connection reused after a transaction.
+- ESM + Nest: `DatabaseModule` declares `TenantDatabase`, and `TenantDatabase` needed the tokens defined in `DatabaseModule`. That's an import cycle, where one side's binding is undefined while decorators run. Moving the tokens to their own file removes it.
+- Commit hygiene: my first split of this step left a commit that didn't type-check (moved the tokens, forgot the importers). Caught by running types and tests on every commit before pushing.
+- Docker init scripts run only when the volume is created. Anyone with a volume from earlier steps needs `docker compose down -v` once. Put that in the README, not in a Slack thread.
+
 ## Step 5: Integration tests
 
 ## Step 6: CI pipeline

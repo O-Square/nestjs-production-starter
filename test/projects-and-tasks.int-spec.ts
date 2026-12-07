@@ -31,7 +31,7 @@ describe('projects and tasks against a real Postgres', () => {
     db = await startTestDatabase();
     moduleRef = await Test.createTestingModule({
       imports: [
-        ConfigModule.forRoot(testEnv({ DATABASE_URL: db.url })),
+        ConfigModule.forRoot(testEnv({ DATABASE_URL: db.appUrl })),
         DatabaseModule,
         ProjectsModule,
         TasksModule,
@@ -119,7 +119,7 @@ describe('projects and tasks against a real Postgres', () => {
       });
       // Backdate rather than sleep: JS dates have millisecond precision, so a
       // create and an update in the same millisecond would compare equal.
-      await withClient(db.url, (c) =>
+      await withClient(db.ownerUrl, (c) =>
         c.query(
           `update tasks set updated_at = now() - interval '1 hour' where id = $1`,
           [task.id],
