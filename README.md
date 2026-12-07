@@ -2,7 +2,7 @@
 
 A production-ready NestJS API you could hand to a client on day one: real auth, tenant isolation, tests, CI and an optional MCP module.
 
-> **Work in progress.** There is nothing to run yet. The build plan is in [docs/PLAN.md](docs/PLAN.md).
+> **Work in progress.** The skeleton runs; the features below land one step at a time. The build plan is in [docs/PLAN.md](docs/PLAN.md).
 
 <!-- TODO(human): 20-second demo GIF -->
 
@@ -17,7 +17,24 @@ A production-ready NestJS API you could hand to a client on day one: real auth, 
 
 ## Quick start
 
-Coming soon: three commands from clone to a running API.
+The three-command version arrives once auth is in. Today you can run the skeleton:
+
+```bash
+docker compose up --build
+curl localhost:3000/health   # {"status":"ok"}
+```
+
+For development with hot reload (Node 26 and pnpm 12):
+
+```bash
+cp .env.example .env
+docker compose up -d postgres
+pnpm install && pnpm dev
+```
+
+## Decisions
+
+Every real choice has a short record in [docs/adr/](docs/adr/).
 
 ## Learn more
 
