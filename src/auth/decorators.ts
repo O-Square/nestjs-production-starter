@@ -15,6 +15,16 @@ export const IS_PUBLIC = 'auth:isPublic';
  */
 export const Public = () => SetMetadata(IS_PUBLIC, true);
 
+export const PROTECTED_RESOURCE = 'auth:protectedResource';
+
+/**
+ * Marks routes that form an OAuth protected resource with its own metadata
+ * document (RFC 9728), such as the MCP endpoint. Their 401 responses then
+ * tell clients where to find it, so a client can discover the login server.
+ */
+export const ProtectedResource = (path: string) =>
+  SetMetadata(PROTECTED_RESOURCE, path);
+
 export interface AuthenticatedRequest extends Request {
   principal?: Principal;
 }
