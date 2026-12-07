@@ -58,6 +58,27 @@ export const envSchema = z.object({
     .default('RS256')
     .transform((value) => value.split(',').map((alg) => alg.trim()))
     .pipe(z.array(z.enum(ASYMMETRIC_ALGORITHMS)).min(1)),
+
+  // Where clients reach this API. MCP clients use it to find the
+  // authorization server (RFC 9728 protected resource metadata).
+  PUBLIC_URL: z
+    .url({ protocol: /^https?$/ })
+    .default('http://localhost:3000')
+    .transform((url) => url.replace(/\/+$/, '')),
+  // The optional MCP endpoint at /mcp. Off unless switched on.
+  MCP_ENABLED: z.stringbool().default(false),
+  // Browser origins allowed to call /mcp. Requests with any other Origin
+  // header are refused (DNS rebinding protection). Desktop and CLI clients
+  // send no Origin and are unaffected.
+  MCP_ALLOWED_ORIGINS: z
+    .string()
+    .default('')
+    .transform((value) =>
+      value
+        .split(',')
+        .map((origin) => origin.trim())
+        .filter(Boolean),
+    ),
 });
 
 /**
