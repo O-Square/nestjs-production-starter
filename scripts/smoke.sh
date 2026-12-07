@@ -56,4 +56,22 @@ expect 404 "bob cannot see alice's project" \
 expect 404 "bob cannot list alice's tasks" \
   -H "Authorization: Bearer $bob" "$api/projects/$project_id/tasks"
 
+# Tracing, when Jaeger runs next to the API: the requests above must show up
+# as a trace. That proves the ESM instrumentation hook works in the image.
+jaeger="${JAEGER_URL:-http://localhost:16686}"
+if curl --silent --fail "$jaeger/" >/dev/null 2>&1; then
+  for _ in $(seq 1 20); do
+    if curl --silent "$jaeger/api/traces?service=nestjs-production-starter&limit=1" |
+      grep -q '"traceID"'; then
+      echo "ok        traces reach Jaeger"
+      break
+    fi
+    sleep 1
+  done || true
+  curl --silent "$jaeger/api/traces?service=nestjs-production-starter&limit=1" |
+    grep -q '"traceID"' || fail "no trace for nestjs-production-starter in Jaeger"
+else
+  echo "skip      Jaeger is not running, tracing not checked"
+fi
+
 echo "Smoke test passed."
