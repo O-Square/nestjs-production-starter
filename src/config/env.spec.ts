@@ -3,6 +3,8 @@ import { parseEnv } from './env.js';
 
 const valid = {
   DATABASE_URL: 'postgres://app:s3cret-password@localhost:5432/app',
+  OIDC_ISSUER: 'https://login.example.com/realms/acme',
+  OIDC_AUDIENCE: 'projects-api',
 };
 
 describe('parseEnv', () => {
@@ -31,6 +33,28 @@ describe('parseEnv', () => {
   it('rejects an out-of-range PORT', () => {
     expect(() => parseEnv({ ...valid, PORT: '70000' })).toThrow(/PORT/);
   });
+
+  it('defaults to RS256 and the tenant_id claim', () => {
+    const env = parseEnv(valid);
+
+    expect(env.OIDC_ALGORITHMS).toEqual(['RS256']);
+    expect(env.OIDC_TENANT_CLAIM).toBe('tenant_id');
+  });
+
+  it('accepts a list of asymmetric algorithms', () => {
+    expect(
+      parseEnv({ ...valid, OIDC_ALGORITHMS: 'RS256, ES256' }).OIDC_ALGORITHMS,
+    ).toEqual(['RS256', 'ES256']);
+  });
+
+  it.each(['none', 'HS256', 'RS256,HS512'])(
+    'refuses %s as a token algorithm',
+    (algorithms) => {
+      expect(() => parseEnv({ ...valid, OIDC_ALGORITHMS: algorithms })).toThrow(
+        /OIDC_ALGORITHMS/,
+      );
+    },
+  );
 
   it('lists every problem at once, so you fix them in one go', () => {
     const run = () => parseEnv({ PORT: 'abc', LOG_LEVEL: 'loud' });
