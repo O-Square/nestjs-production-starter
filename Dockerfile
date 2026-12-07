@@ -30,6 +30,7 @@ WORKDIR /app
 COPY --chown=node:node package.json ./
 COPY --chown=node:node --from=prod-deps /app/node_modules ./node_modules
 COPY --chown=node:node --from=build /app/dist ./dist
+COPY --chown=node:node drizzle ./drizzle
 USER node
 EXPOSE 3000
 # The slim image has no curl; Node's built-in fetch does the job.

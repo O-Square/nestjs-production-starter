@@ -13,6 +13,8 @@
     "build": "nest build",
     "dev": "nest start --watch --env-file .env",
     "start": "node dist/main.js",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "nest build && node --env-file-if-exists=.env dist/migrate.js",
     "lint": "oxlint --type-aware src/ test/",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
