@@ -1,6 +1,6 @@
 # Plan: nestjs-production-starter
 
-**Current step:** 6. CI pipeline
+**Current step:** 7. Logs and traces
 
 Playbook repo 1 · Phase 0 · Main thing you learn: auth, multi-tenancy, testing, CI, the MCP basics
 
