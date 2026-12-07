@@ -21,4 +21,5 @@ curl --fail-with-body --silent --show-error \
   --data scope=openid \
   --data-urlencode "username=$user" \
   --data-urlencode "password=$password" |
-  node -e 'let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => process.stdout.write(JSON.parse(s).access_token))'
+  # A JWT never contains a double quote, so sed is enough: no jq or Node needed.
+  sed -E 's/.*"access_token":"([^"]+)".*/\1/'

@@ -44,7 +44,7 @@ expect 403 "a user without a tenant is refused" \
 expect 201 "alice creates a project" -X POST \
   -H "Authorization: Bearer $alice" -H 'Content-Type: application/json' \
   -d "{\"name\":\"Smoke $(date +%s%N)\"}" "$api/projects"
-project_id="$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).id)' "$body")"
+project_id="$(sed -E 's/.*"id":"([^"]+)".*/\1/' "$body")"
 
 expect 201 "alice adds a task" -X POST \
   -H "Authorization: Bearer $alice" -H 'Content-Type: application/json' \
