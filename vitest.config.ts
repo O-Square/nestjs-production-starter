@@ -2,6 +2,12 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.ts'],
+      // Entry points: exercised by the Docker smoke test, not by Vitest.
+      exclude: ['src/main.ts', 'src/migrate.ts', 'src/**/*.spec.ts'],
+    },
     projects: [
       {
         extends: true,
@@ -16,6 +22,7 @@ export default defineConfig({
         test: {
           name: 'integration',
           include: ['test/**/*.int-spec.ts'],
+          globalSetup: ['test/support/global-setup.ts'],
           testTimeout: 30_000,
           hookTimeout: 120_000,
         },

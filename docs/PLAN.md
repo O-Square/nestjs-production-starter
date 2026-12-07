@@ -1,6 +1,6 @@
 # Plan: nestjs-production-starter
 
-**Current step:** 4. Tenant isolation with row-level security
+**Current step:** 5. Integration tests
 
 Playbook repo 1 · Phase 0 · Main thing you learn: auth, multi-tenancy, testing, CI, the MCP basics
 
