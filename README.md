@@ -20,8 +20,8 @@ A production-ready NestJS API you could hand to a client on day one: real auth, 
 The three-command version arrives once auth is in. Today you can run the skeleton:
 
 ```bash
-docker compose up --build
-curl localhost:3000/health   # {"status":"ok"}
+docker compose up --build          # Postgres, migrations, then the API
+curl localhost:3000/health/ready   # {"status":"ok","checks":{"database":"up"}}
 ```
 
 For development with hot reload (Node 26 and pnpm 12):
@@ -29,7 +29,7 @@ For development with hot reload (Node 26 and pnpm 12):
 ```bash
 cp .env.example .env
 docker compose up -d postgres
-pnpm install && pnpm dev
+pnpm install && pnpm db:migrate && pnpm dev
 ```
 
 ## Decisions

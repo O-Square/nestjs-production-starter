@@ -15,6 +15,17 @@ A few lines per step: what you expected, what actually happened, what you would 
 
 ## Step 2: Sample domain and migrations
 
+- Picked Drizzle because of step 4, not step 2: RLS needs `set_config` and the queries in one transaction on one connection. Choose the ORM by its hardest future requirement.
+- pnpm 12 fails the install when a dependency's install script is neither allowed nor denied. Denied all four (esbuild, protobufjs, ssh2, cpu-features); none needed them. Zero install-time code execution, written down in `pnpm-workspace.yaml`.
+- Unique constraints leak across tenants. A global `unique(name)` answers "does any tenant have a project called X?" through the conflict error. Make it `unique(tenant_id, name)`.
+- Composite foreign key `(tenant_id, project_id) → projects(tenant_id, id)`: the database itself refuses a task that points at another tenant's project. The test bypasses the service and goes straight to the repository to prove it.
+- `date` columns: with `mode: 'string'` you get `'2026-12-31'` back. As `Date` objects they shift by a day depending on the server's time zone.
+- Postgres 18 has `uuidv7()` built in: time-ordered ids without an extension.
+- Migrations run as a one-shot container before the API (`service_completed_successfully` in Compose), never on app boot, so three replicas starting at once don't race.
+- pg's `Pool` emits `error` when an idle client drops. With no listener, Node crashes the process. One line fixes it.
+- Another tenant's record is "not found", never "forbidden": a 403 confirms the id exists.
+- HTTP endpoints wait for step 3: nothing ships unauthenticated, not even for one commit.
+
 ## Step 3: Keycloak and the token guard
 
 ## Step 4: Tenant isolation with row-level security

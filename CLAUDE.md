@@ -4,18 +4,20 @@
 A production-ready NestJS API starter with real auth, tenant isolation, tests, CI and an optional MCP module, for teams who want to hand a client a solid API on day one.
 
 ## Stack
-TypeScript 6 (ESM), Node 26 LTS, NestJS 12, Postgres 18, Drizzle or Prisma (not chosen yet), Keycloak, Docker Compose, Vitest, oxlint, Testcontainers, GitHub Actions, the MCP TypeScript SDK. Decisions are in docs/adr/.
+TypeScript 6 (ESM), Node 26 LTS, NestJS 12, Postgres 18, Drizzle, Keycloak, Docker Compose, Vitest, oxlint, Testcontainers, GitHub Actions, the MCP TypeScript SDK. Decisions are in docs/adr/.
 
 ## Commands
 - Install: `pnpm install`
 - Dev: `cp .env.example .env`, `docker compose up -d postgres`, then `pnpm dev`
 - Everything in containers: `docker compose up --build`
-- Test: `pnpm test`
+- Test: `pnpm test` (unit, no Docker) and `pnpm test:int` (real Postgres via Testcontainers, or set `TEST_DATABASE_URL` to an admin URL of a Postgres 18 you run)
+- Migrations: change `src/db/schema.ts`, then `pnpm db:generate --name <what>`; apply with `pnpm db:migrate`
 - Lint and types: `pnpm lint && pnpm typecheck`
 - Format: `pnpm format` (CI runs `pnpm format:check`)
 
 ## Conventions
 - ESM: relative imports end in `.js`.
+- Repositories take a `TenantId` as their first argument; services throw domain errors from `src/common/errors.ts`, not HTTP exceptions.
 - Config: add every new variable to `src/config/env.ts` and `.env.example`; inject with `@InjectEnv()`.
 
 ## Rules
