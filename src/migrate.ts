@@ -10,7 +10,7 @@ import { InvalidEnvError, migrationEnvSchema, parseEnv } from './config/env.js';
 try {
   const env = parseEnv(process.env, migrationEnvSchema);
   await runMigrations(
-    env.DATABASE_URL,
+    env.DATABASE_MIGRATION_URL,
     join(import.meta.dirname, '../drizzle'),
   );
   process.stdout.write('Migrations applied.\n');

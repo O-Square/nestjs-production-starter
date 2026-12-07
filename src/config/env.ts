@@ -38,6 +38,7 @@ export const envSchema = z.object({
   LOG_LEVEL: z
     .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
     .default('info'),
+  // The API's own role: a member of app_rw, never the owner or a superuser.
   DATABASE_URL: postgresUrl(),
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
 
@@ -59,9 +60,12 @@ export const envSchema = z.object({
     .pipe(z.array(z.enum(ASYMMETRIC_ALGORITHMS)).min(1)),
 });
 
-/** What `node dist/migrate.js` needs: a database, nothing else. */
+/**
+ * What `node dist/migrate.js` needs: the table owner's connection, which the
+ * API itself never gets (owners bypass row-level security).
+ */
 export const migrationEnvSchema = z.object({
-  DATABASE_URL: postgresUrl(),
+  DATABASE_MIGRATION_URL: postgresUrl(),
 });
 
 export type Env = z.infer<typeof envSchema>;

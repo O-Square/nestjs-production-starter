@@ -14,6 +14,8 @@ services:
       # Postgres 18 images keep data under /var/lib/postgresql/18/docker,
       # so the volume mounts one level up from the old .../data path.
       - postgres-data:/var/lib/postgresql
+      # Creates the API's own database role on first start.
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U postgres -d app']
       interval: 2s
@@ -56,7 +58,8 @@ services:
     image: nestjs-production-starter:local
     command: ['node', 'dist/migrate.js']
     environment:
-      DATABASE_URL: postgres://postgres:postgres@postgres:5432/app
+      # The owner: only migrations get these credentials.
+      DATABASE_MIGRATION_URL: postgres://postgres:postgres@postgres:5432/app
     depends_on:
       postgres:
         condition: service_healthy
@@ -68,7 +71,8 @@ services:
       NODE_ENV: production
       PORT: 3000
       LOG_LEVEL: info
-      DATABASE_URL: postgres://postgres:postgres@postgres:5432/app
+      # The API's own role: row-level security applies to it.
+      DATABASE_URL: postgres://app_api:app_api@postgres:5432/app
       OIDC_ISSUER: http://localhost:8080/realms/osquare
       OIDC_AUDIENCE: projects-api
       OIDC_DISCOVERY_URL: http://keycloak:8080/realms/osquare/.well-known/openid-configuration
