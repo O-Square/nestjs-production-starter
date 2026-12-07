@@ -84,3 +84,13 @@ A few lines per step: what you expected, what actually happened, what you would 
 - Nest 12's template wires a hosted observability SaaS by default. For a client starter, open standards: any OTLP backend by changing one variable.
 
 ## Step 8: MCP module
+
+- The tenant reaches a tool through the transport, never through the model: the guard verifies the token, the controller sets `req.auth`, the SDK passes it to tool handlers as `extra.authInfo`. A test lists every tool's input schema and asserts the word "tenant" isn't in any of them.
+- Three tools from three questions ("what's open?", "add this", "I finished that"), not one per endpoint. `find_tasks` also lists projects with no matching tasks, otherwise a model can't get the id of an empty project to add the first task to it.
+- "Thin" got tested straight away: "open tasks" means todo + in_progress, a domain rule. It went into the domain (`OPEN_TASK_STATUSES` and a multi-status filter in the repository) instead of a `.filter()` in the tool.
+- Tool descriptions say when to call the tool and what to call first ("needs the project's id: call find_tasks first"). That sentence decides whether a model chains the tools or guesses an id.
+- Tool errors: "Project not found" is useful to a model. A Postgres error message is a leak. Domain errors pass through, everything else becomes "something went wrong".
+- Stateless Streamable HTTP with JSON responses: a new server per POST, no sessions, any replica answers. `GET /mcp` is a 405.
+- `createMcpExpressApp()` in the SDK adds DNS-rebinding protection. Mounting the transport inside Nest drops it silently. The spec requires an Origin check, so it's back as an allowlist.
+- Discovery is the part that makes "point Claude at the URL" work: 401 with `resource_metadata`, an RFC 9728 document naming Keycloak. The last mile (client registration, RFC 8707 audience) is Keycloak configuration, written down in docs/mcp.md rather than pretended away.
+- Step 7's tracing fix was found while writing this step: CI's smoke job failed because the OpenTelemetry SDK exported metrics and logs to a traces-only Jaeger. A stub OTLP server printing request paths found it in one run.

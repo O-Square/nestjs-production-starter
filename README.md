@@ -60,6 +60,17 @@ docker compose up -d postgres keycloak
 pnpm install && pnpm db:migrate && pnpm dev
 ```
 
+## Your API as an MCP server
+
+With `MCP_ENABLED=true` (on in Compose), `POST /mcp` lets AI assistants work with a tenant's projects and tasks through three tools: `find_tasks`, `create_task` and `update_task_status`. Same login, same tenant isolation: the tenant comes from the token, never from the model. Connect Claude Code:
+
+```bash
+claude mcp add --transport http projects http://localhost:3000/mcp \
+  --header "Authorization: Bearer $(scripts/get-token.sh alice)"
+```
+
+Details, OAuth discovery and security notes: [docs/mcp.md](docs/mcp.md).
+
 ## Logs and traces
 
 Every request is one JSON log line with a request id, the tenant, the user and the trace id; tokens and secrets are redacted. With `docker compose up`, traces go to Jaeger at http://localhost:16686. Details: [docs/observability.md](docs/observability.md).
