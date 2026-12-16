@@ -20,8 +20,12 @@ What you chose, and the options you didn't.
 What gets easier, what gets harder, what to watch.
 ```
 
+## Decisions
+
+- [0001. Follow the Nest 12 defaults: ESM, Vitest, oxlint, TypeScript 6](0001-follow-the-nest-12-defaults.md)
+- [0002. Dependabot for dependency updates](0002-dependabot-for-dependency-updates.md)
+- [0003. A typed config object instead of @nestjs/config](0003-typed-config-without-nestjs-config.md)
+
 ## Decisions waiting for an ADR
 
-- Drizzle or Prisma
-- Vitest or Jest
-- Dependabot or Renovate (the playbook says from the first commit, so decide in step 1)
+- Drizzle or Prisma (step 2)

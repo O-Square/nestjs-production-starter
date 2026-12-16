@@ -4,14 +4,19 @@
 A production-ready NestJS API starter with real auth, tenant isolation, tests, CI and an optional MCP module, for teams who want to hand a client a solid API on day one.
 
 ## Stack
-TypeScript, Node (current LTS), NestJS, Postgres, Drizzle or Prisma (not chosen yet), Keycloak, Docker Compose, Vitest or Jest (not chosen yet), Testcontainers, GitHub Actions, the MCP TypeScript SDK.
+TypeScript 6 (ESM), Node 26 LTS, NestJS 12, Postgres 18, Drizzle or Prisma (not chosen yet), Keycloak, Docker Compose, Vitest, oxlint, Testcontainers, GitHub Actions, the MCP TypeScript SDK. Decisions are in docs/adr/.
 
 ## Commands
-Not set up yet: step 1 creates them.
 - Install: `pnpm install`
-- Dev: `pnpm dev`
+- Dev: `cp .env.example .env`, `docker compose up -d postgres`, then `pnpm dev`
+- Everything in containers: `docker compose up --build`
 - Test: `pnpm test`
 - Lint and types: `pnpm lint && pnpm typecheck`
+- Format: `pnpm format` (CI runs `pnpm format:check`)
+
+## Conventions
+- ESM: relative imports end in `.js`.
+- Config: add every new variable to `src/config/env.ts` and `.env.example`; inject with `@InjectEnv()`.
 
 ## Rules
 - Write or update tests before changing behavior.
