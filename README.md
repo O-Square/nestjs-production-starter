@@ -117,7 +117,14 @@ Built on [NestJS](https://nestjs.com), [Drizzle ORM](https://orm.drizzle.team), 
 
 ## Learn more
 
-<!-- TODO(human): links to the blog post, video and newsletter -->
+How it was built, and why, in a blog series: [The NestJS starter I wish I had](https://www.osquare.studio/blog/nestjs-production-starter). Each part covers one theme and links to the pull requests behind it.
+
+1. [Start from what the framework generates today](https://www.osquare.studio/blog/nestjs-production-starter/start-from-todays-defaults): ESM, Vitest, oxlint, pinned TypeScript and config validated at boot
+2. [A valid signature is not enough](https://www.osquare.studio/blog/nestjs-production-starter/a-valid-signature-is-not-enough): checking tokens from Keycloak properly
+3. [Tenant A must never see tenant B](https://www.osquare.studio/blog/nestjs-production-starter/tenant-a-must-never-see-tenant-b): row-level security with Postgres
+4. [Tests that use the real thing](https://www.osquare.studio/blog/nestjs-production-starter/tests-that-use-the-real-thing): Testcontainers, a fake identity provider and the smoke test
+5. [Logs and traces that don't leak](https://www.osquare.studio/blog/nestjs-production-starter/logs-and-traces-that-dont-leak): pino and OpenTelemetry on ESM
+6. [Your API as an MCP server](https://www.osquare.studio/blog/nestjs-production-starter/your-api-as-an-mcp-server): AI assistants without giving the model the keys
 
 ## Contributing
 
