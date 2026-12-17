@@ -24,6 +24,12 @@ describe('HTTP API with token auth', () => {
   }
 
   describe('authentication', () => {
+    it('does not advertise the framework', async () => {
+      const response = await t.anonymous().get('/health').expect(200);
+
+      expect(response.headers['x-powered-by']).toBeUndefined();
+    });
+
     it('keeps the health endpoints public', async () => {
       await t.anonymous().get('/health').expect(200);
       await t.anonymous().get('/health/ready').expect(200);

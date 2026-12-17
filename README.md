@@ -2,34 +2,55 @@
 
 [![CI](https://github.com/O-Square/nestjs-production-starter/actions/workflows/ci.yml/badge.svg)](https://github.com/O-Square/nestjs-production-starter/actions/workflows/ci.yml)
 
-A production-ready NestJS API you could hand to a client on day one: real auth, tenant isolation, tests, CI and an optional MCP module.
+A NestJS API you could hand to a client on day one: real OAuth login, tenant isolation enforced twice, tests against a real Postgres, CI, logs and traces, and an optional MCP endpoint for AI assistants.
 
-> **Work in progress.** The skeleton runs; the features below land one step at a time. The build plan is in [docs/PLAN.md](docs/PLAN.md).
-
-<!-- TODO(human): 20-second demo GIF -->
-
-## What's planned
-
-- One sample domain (projects and tasks) that shows every pattern without hiding it in business logic
-- Auth through OAuth 2.1 and OpenID Connect, with Keycloak; the API validates tokens as a resource server
-- Tenant isolation twice: a tenant filter in every query, plus Postgres row-level security as the safety net
-- Tests against a real Postgres with Testcontainers, and CI on GitHub Actions
-- Structured logs and OpenTelemetry traces
-- An optional MCP module with three task-shaped tools over Streamable HTTP, behind the same Keycloak login
+<!-- TODO(human): 20-second demo GIF: docker compose up, smoke test, Claude Code calling find_tasks -->
 
 ## Quick start
 
-The three-command version arrives at launch. Today you can run the whole stack (Postgres, Keycloak, migrations, the API):
+You need Docker, curl and bash.
 
 ```bash
-docker compose up --build
+git clone https://github.com/O-Square/nestjs-production-starter.git && cd nestjs-production-starter
+docker compose up --build -d
+scripts/smoke.sh
+```
+
+That starts Postgres, Keycloak, Jaeger and the API, runs the migrations, and checks the whole stack from the outside with real tokens: login, tenant isolation, MCP and tracing. Then try it yourself:
+
+```bash
 TOKEN=$(scripts/get-token.sh alice)
 curl -H "Authorization: Bearer $TOKEN" localhost:3000/projects
 ```
 
-Demo users (password = username): `alice` and `bob` belong to two different tenants; `carol` belongs to none and gets a 403. Keycloak's admin console is at http://localhost:8080 (admin / admin). Every credential in this setup is a local demo value.
+Demo users (password = username): `alice` and `bob` belong to two different tenants; `carol` belongs to none and gets a 403. Keycloak's admin console is at http://localhost:8080 (admin / admin), traces at http://localhost:16686. Every credential in this setup is a local demo value.
 
-### The API
+## What's inside
+
+| | | Read more |
+| --- | --- | --- |
+| **Auth** | The API is an OAuth resource server: it validates Keycloak's tokens locally and checks issuer, audience, expiry and algorithm, not just the signature. Every route is protected unless marked `@Public()`. | [ADR 0005](docs/adr/0005-validate-tokens-locally-as-a-resource-server.md) |
+| **Tenant isolation, twice** | Every query filters on the tenant from the token. Underneath, Postgres row-level security enforces the same rule, so a forgotten `WHERE` still can't leak another tenant's rows. | [ADR 0006](docs/adr/0006-row-level-security-as-the-safety-net.md) |
+| **Tests** | Unit tests, integration tests against a real Postgres with RLS on, and a smoke test of the running stack with real Keycloak tokens. | [docs/testing.md](docs/testing.md) |
+| **CI** | Three parallel GitHub Actions jobs, SHA-pinned actions, Dependabot. | [ADR 0007](docs/adr/0007-ci-with-a-real-keycloak-smoke-test.md) |
+| **Logs and traces** | One JSON log line per request with request id, tenant, user and trace id; secrets redacted in logs and spans. OpenTelemetry traces over OTLP. | [docs/observability.md](docs/observability.md) |
+| **MCP** | `POST /mcp` with three task-shaped tools for AI assistants, behind the same login. The tenant comes from the token, never from the model. | [docs/mcp.md](docs/mcp.md) |
+
+The sample domain (projects and tasks) is deliberately small, so the patterns stay visible.
+
+## How it fits together
+
+```mermaid
+flowchart LR
+    user["Client app or AI assistant"] -- "1. log in" --> kc["Keycloak"]
+    user -- "2. Bearer token" --> api["NestJS API<br/>REST + /mcp"]
+    api -- "signing keys, cached" --> kc
+    api -- "as app_api, inside<br/>set_config('app.tenant_id')" --> pg[("Postgres 18<br/>row-level security")]
+    api -- "OTLP traces" --> jaeger["Jaeger"]
+    migrate["migrate (one-shot)"] -- "as owner" --> pg
+```
+
+## The API
 
 | Method | Path | What it does |
 | --- | --- | --- |
@@ -41,18 +62,22 @@ Demo users (password = username): `alice` and `bob` belong to two different tena
 | GET | `/projects/:id/tasks?status=todo` | A project's tasks, optionally by status |
 | POST | `/projects/:id/tasks` | Add a task: `{"title": "...", "dueDate": "2027-01-31"}` |
 | PATCH | `/tasks/:id` | Change status: `{"status": "todo" \| "in_progress" \| "done"}` |
+| POST | `/mcp` | MCP over Streamable HTTP, when `MCP_ENABLED=true` (on in Compose) |
 
-The tenant always comes from the access token. There is no tenant id in any URL or body; a body that tries to send one is rejected.
+There is no tenant id in any URL or body; a body that tries to send one is rejected. Another tenant's records answer 404, never 403.
 
-### Tenant isolation, twice
+### Connect an AI assistant
 
-Every query filters on the caller's tenant. Under that, Postgres row-level security enforces the same rule: the API connects as a role the policies apply to, and each query runs in a transaction that tells Postgres which tenant it serves. A query that forgets its filter still sees only one tenant's rows. Details in [ADR 0006](docs/adr/0006-row-level-security-as-the-safety-net.md) and [the migration](drizzle/0001_row-level-security.sql).
+```bash
+claude mcp add --transport http projects http://localhost:3000/mcp \
+  --header "Authorization: Bearer $(scripts/get-token.sh alice)"
+```
 
-> Upgrading an existing local setup? The API's database role is created when the Postgres volume is first initialised, so run `docker compose down -v` once.
+Then ask Claude "what's open in my projects?". Tools, OAuth discovery and security notes: [docs/mcp.md](docs/mcp.md).
 
-### Development with hot reload
+## Development
 
-Needs Node 26 and pnpm 12:
+Needs Node 26 and pnpm 12.
 
 ```bash
 cp .env.example .env
@@ -60,32 +85,46 @@ docker compose up -d postgres keycloak
 pnpm install && pnpm db:migrate && pnpm dev
 ```
 
-## Your API as an MCP server
+| Command | What it does |
+| --- | --- |
+| `pnpm test` | Unit tests, no Docker needed |
+| `pnpm test:int` | Integration tests against a real Postgres (Docker, or `TEST_DATABASE_URL`) |
+| `pnpm test:cov` | Both, with coverage |
+| `pnpm lint && pnpm typecheck` | oxlint and the TypeScript compiler |
+| `pnpm db:generate --name <what>` | A migration from changes to `src/db/schema.ts` |
+| `scripts/smoke.sh` | End-to-end check of a running stack |
 
-With `MCP_ENABLED=true` (on in Compose), `POST /mcp` lets AI assistants work with a tenant's projects and tasks through three tools: `find_tasks`, `create_task` and `update_task_status`. Same login, same tenant isolation: the tenant comes from the token, never from the model. Connect Claude Code:
+Upgrading a local setup from before row-level security? Run `docker compose down -v` once, so Postgres creates the API's database role.
 
-```bash
-claude mcp add --transport http projects http://localhost:3000/mcp \
-  --header "Authorization: Bearer $(scripts/get-token.sh alice)"
-```
+## Before you ship it
 
-Details, OAuth discovery and security notes: [docs/mcp.md](docs/mcp.md).
+The starter is safe by default, but the demo values are demo values. When you make it yours:
 
-## Logs and traces
-
-Every request is one JSON log line with a request id, the tenant, the user and the trace id; tokens and secrets are redacted. With `docker compose up`, traces go to Jaeger at http://localhost:16686. Details: [docs/observability.md](docs/observability.md).
-
-## Tests
-
-`pnpm test` runs the unit tests; `pnpm test:int` runs the integration tests against a real Postgres with row-level security on (Docker, or set `TEST_DATABASE_URL`). With the stack running, `scripts/smoke.sh` checks it end to end with real Keycloak tokens. CI runs all three on every pull request. How the layers fit together: [docs/testing.md](docs/testing.md).
+- [ ] Replace the demo realm: your own clients and users, no password grant, no `admin/admin`.
+- [ ] Create the API's database role with a real password, as a member of `app_rw` (see `docker/postgres/init/01-roles.sql`), and keep the owner's credentials for migrations only.
+- [ ] Set `OIDC_ISSUER`, `OIDC_AUDIENCE` and `PUBLIC_URL` to your real URLs, all over HTTPS.
+- [ ] Decide on CORS (off by default) and rate limiting (not included) for your clients.
+- [ ] Set a trace sampler (`OTEL_TRACES_SAMPLER=parentbased_traceidratio`) and a log retention period.
+- [ ] Turn on required status checks for `main` once the repo is public or on a paid plan.
 
 ## Decisions
 
-Every real choice has a short record in [docs/adr/](docs/adr/).
+Every real choice has a short record in [docs/adr/](docs/adr/): ESM and Vitest, Dependabot, typed config, Drizzle, token validation, row-level security, CI, observability and MCP. What I learned building it, step by step: [LEARNINGS.md](LEARNINGS.md).
+
+## Credits
+
+Built on [NestJS](https://nestjs.com), [Drizzle ORM](https://orm.drizzle.team), [jose](https://github.com/panva/jose), [Keycloak](https://www.keycloak.org), [Testcontainers](https://testcontainers.com), [pino](https://getpino.io), [OpenTelemetry](https://opentelemetry.io), [Jaeger](https://www.jaegertracing.io) and the [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk).
 
 ## Learn more
 
-Links to the blog post, video and newsletter will be added at launch.
+How it was built, and why, in a blog series: [The NestJS starter I wish I had](https://www.osquare.studio/blog/nestjs-production-starter). Each part covers one theme and links to the pull requests behind it.
+
+1. [Start from what the framework generates today](https://www.osquare.studio/blog/nestjs-production-starter/start-from-todays-defaults): ESM, Vitest, oxlint, pinned TypeScript and config validated at boot
+2. [A valid signature is not enough](https://www.osquare.studio/blog/nestjs-production-starter/a-valid-signature-is-not-enough): checking tokens from Keycloak properly
+3. [Tenant A must never see tenant B](https://www.osquare.studio/blog/nestjs-production-starter/tenant-a-must-never-see-tenant-b): row-level security with Postgres
+4. [Tests that use the real thing](https://www.osquare.studio/blog/nestjs-production-starter/tests-that-use-the-real-thing): Testcontainers, a fake identity provider and the smoke test
+5. [Logs and traces that don't leak](https://www.osquare.studio/blog/nestjs-production-starter/logs-and-traces-that-dont-leak): pino and OpenTelemetry on ESM
+6. [Your API as an MCP server](https://www.osquare.studio/blog/nestjs-production-starter/your-api-as-an-mcp-server): AI assistants without giving the model the keys
 
 ## Contributing
 

@@ -1,7 +1,9 @@
 import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../../src/app.module.js';
+import { configureApp } from '../../src/app.setup.js';
 import { startTestDatabase, type TestDatabase } from './database.js';
 import { testEnv } from './env.js';
 import { TestIssuer } from './oidc-issuer.js';
@@ -48,7 +50,9 @@ export async function startTestApp(
       ),
     ],
   }).compile();
-  const app = moduleRef.createNestApplication({ logger: false });
+  const app = configureApp(
+    moduleRef.createNestApplication<NestExpressApplication>({ logger: false }),
+  );
   await app.listen(0, '127.0.0.1');
   const server = app.getHttpServer();
   const { port } = server.address() as { port: number };
